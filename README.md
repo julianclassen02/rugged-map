@@ -1,0 +1,32 @@
+# Rugged Map
+
+Work travel map: every trip since 1 Nov 2024 on a globe that flattens as you zoom in, with 3D flight arcs, train and drive lines, and countries shaded by number of trips (England, Scotland, Wales and Northern Ireland separately).
+
+No build step. Files: `index.html`, `venues.js`, `sw.js`, `manifest.webmanifest`, icons, `lib/` (MapLibre GL 5.24.1, deck.gl 9.4.1 path and scatter layers, topojson-client) and `data/` (Natural Earth shapes, OurAirports airports, cities).
+
+## Hosting
+
+GitHub Pages, like Kitchen Table and Gym: repo `rugged-map`, Settings > Pages > Deploy from branch > main / root.
+On iPhone: open the Pages address in Safari > Share > Add to Home Screen.
+
+## Using it
+
+- Presets: World (globe), Europe, UK, London. Drag, pinch or scroll to move freely; zoom stops at city level.
+- `+` adds a trip: fixture, competition, broadcaster, venue (built-in stadium list, any city, or tap the map), dates from 1 Nov 2024, and travel (flight with airports, or train/drive from home or a city).
+- Tap a pin, arc, line or shaded country for its trips; Edit from there. The card top left opens All trips with search.
+- Settings (gear): flight paths, train and drive lines, shading, place names, year filter, home and usual airport, sync passcode, CSV import and export.
+
+## Sync
+
+Trips live in the Kitchen Table Supabase project, table `rugged_trips`, reached only through two passcode-checked functions (`rugged_pull`, `rugged_push`). The table itself is closed to the public key.
+
+- The first passcode you connect with in Settings becomes the map's passcode. Use the same one on every device.
+- Sync runs on open, every 30 seconds while open, after each change and when you come back to the app.
+- 15 wrong passcodes in 10 minutes locks sync for 10 minutes.
+- To reset the passcode: Supabase > SQL Editor > `delete from rugged_conf where k = 'pass';` then connect again with a new one.
+
+## CSV columns
+
+`start_date,end_date,fixture,competition,broadcaster,venue,city,lat,lng,transport,from,to,notes`
+
+Dates as `2025-03-11` or `11/03/2025`. Venue matches the built-in list or a city; add `lat`,`lng` for anything else. `transport` is flight, train or drive. Flights: `from` and `to` are airport codes (`to` defaults to the airport nearest the venue). Train and drive: `from` is a city or `home`.
