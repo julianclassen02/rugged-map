@@ -72,6 +72,9 @@ button{cursor:pointer}
 .pin .dot{width:var(--d);height:var(--d);border-radius:50%;background:var(--ink);box-shadow:0 0 0 2.5px #fff,0 2px 6px rgba(30,42,51,.35);flex:none;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .pin .lbl{pointer-events:none;font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff,0 0 6px #fff}
 .pin .lbl.hide{display:none}
+.pin.stad .dot{opacity:0}
+.pin.stad .lbl{position:absolute;left:calc(var(--d) / 2);top:calc(var(--d) / 2 + var(--o));transform:translateX(-50%);pointer-events:auto;cursor:pointer;background:rgba(255,255,255,.88);padding:1px 7px;border-radius:7px;text-shadow:none;box-shadow:0 1px 3px rgba(30,42,51,.15)}
+.pin.stad .lbl small{color:var(--red2);font-weight:700}
 .pin.lft{flex-direction:row-reverse;left:auto;right:calc(var(--d) / -2)}
 .pin:hover .dot,.pin.sel .dot{background:var(--red)}
 .pin .lbl small{font-weight:500;color:var(--ink2);margin-left:3px}
@@ -195,13 +198,14 @@ body.picking #map canvas{cursor:crosshair!important}
 <aside id="panel" class="float" aria-hidden="true"><div class="grab"></div><header><div style="flex:1"><h2 id="ptitle"></h2><p id="psub"></p></div><button class="x" type="button" id="pclose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body" id="pbody"></div><div class="foot" id="pfoot" hidden></div></aside>
 <div id="tip"></div>
 
-<script src="venues.js"></script>
+<script src="venues.js" charset="utf-8"></script>
+<script src="stadiums.js" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.0';
+const APP_V = '1.1';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -345,7 +349,7 @@ const map = new maplibregl.Map({
   container: 'map',
   style: {
     version: 8,
-    projection: {type: 'globe'},
+    projection: {type: ['interpolate', ['linear'], ['zoom'], 4.35, 'vertical-perspective', 4.65, 'mercator']},
     sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.55, 3, 0.2, 5, 0], 'sky-color': '#F4F2EC', 'horizon-color': '#FFFFFF', 'fog-color': '#F4F2EC'},
     sources: {},
     layers: [{id: 'sea', type: 'background', paint: {'background-color': '#DCE6E8'}}]
@@ -356,6 +360,9 @@ const map = new maplibregl.Map({
 });
 map.touchZoomRotate.disableRotation();
 
+// deck.gl only understands 'globe' or 'mercator'; tell it which one the map is closest to
+const PROJ_Z = 4.5;
+map.getProjection = () => ({type: map.getZoom() < PROJ_Z ? 'globe' : 'mercator'});
 const overlay = new RMLib.MapboxOverlay({interleaved: true, layers: []});
 map.addControl(overlay);
 
@@ -384,6 +391,8 @@ map.on('load', async () => {
     map.addSource('rivers', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
     map.addLayer({id: 'rivers', type: 'line', source: 'rivers', minzoom: 5, paint: {'line-color': '#CFDEE2', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 10, 1.6]}});
     map.addLayer({id: 'borders', type: 'line', source: 'countries', paint: {'line-color': '#B9B7AE', 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 4, 0.7, 8, 1.2], 'line-opacity': 0.9}});
+    map.addSource('fshadow', {type: 'geojson', data: {type: 'FeatureCollection', features: []}, tolerance: 0.1});
+    map.addLayer({id: 'fshadow', type: 'line', source: 'fshadow', layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': '#1E2A33', 'line-opacity': 0.15, 'line-width': ['get', 'w']}});
     map.addSource('ground', {type: 'geojson', data: {type: 'FeatureCollection', features: []}, tolerance: 0.1});
     map.addLayer({id: 'ground-casing', type: 'line', source: 'ground', layout: {'line-cap': 'round'}, paint: {'line-color': '#FFFFFF', 'line-width': ['+', 3, ['get', 'w']], 'line-opacity': 0.8}});
     map.addLayer({id: 'ground-drive', type: 'line', source: 'ground', filter: ['==', ['get', 'mode'], 'drive'], layout: {'line-cap': 'round'}, paint: {'line-color': '#56636B', 'line-width': ['get', 'w'], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 1, 9, 0.55]}});
@@ -473,7 +482,44 @@ function routes() {
   }
   return {fl: Object.values(fl), gr: Object.values(gr)};
 }
-let ROUTES = {fl: [], gr: []};
+let ROUTES = {fl: [], gr: []}, ROUTE_LAYERS = [];
+
+// ---------- stadium icons ----------
+const STAD_Z = 5, MAT = {ambient: 0.55, diffuse: 0.55, shininess: 24, specularColor: [50, 50, 50]};
+let STADS = [];
+const iconPx = () => Math.max(50, Math.min(116, 50 + (map.getZoom() - 5) * 14));
+function placeKind(p) {
+  if (p.kind !== undefined) return p.kind;
+  const v = p.trips[0].venue;
+  let kind = 'generic';
+  if (norm(v.n) === norm(v.city) || v.n === 'Pinned place') kind = null;
+  else if (RM_STADIUM.has(v.n)) kind = RM_STADIUM.key(v.n);
+  else {
+    let best = null, bd = 0.6;
+    for (const e of window.RM_VENUES || []) { const d = dist(v, {lat: e[3], lng: e[4]}); if (d < bd) { bd = d; best = e; } }
+    if (best) kind = best[6] === 'studio' ? 'studio' : RM_STADIUM.key(best[0]);
+  }
+  p.kind = kind;
+  return kind;
+}
+function stadLayers() {
+  const z = map.getZoom();
+  if (z < 4.85 || !STADS.length) return [];
+  const op = Math.min(1, (z - 4.85) / 0.4), base = iconPx() * 40075016.686 / (512 * 2 ** z);
+  const groups = {};
+  STADS.forEach(s => (groups[s.kind] = groups[s.kind] || []).push(s));
+  return Object.entries(groups).map(([k, arr]) => {
+    const st = RM_STADIUM.get(k), f = Math.max(0.78, Math.min(1.12, st.span / 250)) / st.span;
+    return new RMLib.SimpleMeshLayer({
+      id: 'stad-' + k, data: arr, mesh: st.mesh, pickable: true, opacity: op, material: MAT, sizeScale: base,
+      getPosition: s => [s.place.lng, s.place.lat], getOrientation: [0, -st.bearing, 0], getColor: [255, 255, 255],
+      getScale: s => { const c = Math.cos(s.place.lat * R) * f; return [c, c, c * 1.5]; }
+    });
+  });
+}
+function pushLayers() { overlay.setProps({layers: ROUTE_LAYERS.concat(stadLayers())}); }
+let zoomRaf = 0;
+map.on('zoom', () => { if (!STADS.length || zoomRaf) return; zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; pushLayers(); }); });
 const arcFade = () => { const z = map.getZoom(); return z < 6.5 ? 1 : z > 8.5 ? 0.35 : 1 - (z - 6.5) * 0.325; };
 map.on('zoomend', () => { if (Math.abs((drawRoutes.z || 1) - arcFade()) > 0.05) drawRoutes(); });
 function drawRoutes() {
@@ -489,10 +535,6 @@ function drawRoutes() {
       r.cols = pts.map((p, i) => { const f = i / n; return [Math.round(30 + (228 - 30) * f), Math.round(42 + (87 - 42) * f), Math.round(51 + (46 - 51) * f), 255]; });
     });
     L.push(new RMLib.PathLayer({
-      id: 'flight-shadow', data: ROUTES.fl, getPath: d => d.ground, getColor: [30, 42, 51, 38],
-      getWidth: d => 1.5 + Math.log2(d.trips.length), widthUnits: 'pixels', capRounded: true
-    }));
-    L.push(new RMLib.PathLayer({
       id: 'flights', data: ROUTES.fl, pickable: true, opacity: arcFade(), getPath: d => d.path, getColor: d => d.cols,
       getWidth: d => 2.2 + Math.log2(d.trips.length) * 1.2, widthUnits: 'pixels', widthMinPixels: 1.5, capRounded: true, jointRounded: true
     }));
@@ -503,8 +545,11 @@ function drawRoutes() {
       getFillColor: d => d.end ? [228, 87, 46] : [255, 255, 255], getLineColor: d => d.end ? [255, 255, 255] : [30, 42, 51], lineWidthUnits: 'pixels', getLineWidth: 1.6, stroked: true
     }));
   }
-  overlay.setProps({layers: L});
+  ROUTE_LAYERS = L;
+  pushLayers();
   drawRoutes.z = arcFade();
+  const fs = map.getSource('fshadow');
+  if (fs) fs.setData({type: 'FeatureCollection', features: S.set.arcs ? ROUTES.fl.map(r => ({type: 'Feature', properties: {w: 1.5 + Math.log2(r.trips.length)}, geometry: {type: 'LineString', coordinates: r.ground}})) : []});
   const gsrc = map.getSource('ground');
   if (gsrc) gsrc.setData({type: 'FeatureCollection', features: S.set.ground ? ROUTES.gr.map((r, i) => ({type: 'Feature', id: i, properties: {mode: r.mode, w: 1.6 + Math.log2(r.trips.length) * 0.9, i}, geometry: {type: 'LineString', coordinates: gc(r.a, r.b, 24)}})) : []});
 }
@@ -529,14 +574,17 @@ function drawPins() {
   MARKERS.forEach(m => m.remove());
   MARKERS = [];
   if (!PLACES.length) return;
-  const cl = [];
+  const cl = [], stadMode = map.getZoom() >= STAD_Z, px = iconPx(), rad = stadMode ? px * 0.85 : 24;
   for (const p of PLACES) {
     const pt = map.project([p.lng, p.lat]);
-    const c = cl.find(c => Math.hypot(c.x - pt.x, c.y - pt.y) < 24);
+    const c = cl.find(c => Math.hypot(c.x - pt.x, c.y - pt.y) < rad);
     if (c) c.members.push(p); else cl.push({x: pt.x, y: pt.y, lead: p, members: [p]});
   }
   const showLbl = S.set.labels;
-  const boxes = cl.map(c => { const n = c.members.reduce((s, p) => s + p.trips.length, 0); c.n = n; c.d = Math.round(Math.min(22, 11 + Math.log2(n) * 3)); return [c.x - c.d / 2 - 2, c.y - c.d / 2 - 2, c.x + c.d / 2 + 2, c.y + c.d / 2 + 2]; });
+  STADS = [];
+  cl.forEach(c => { c.kind = stadMode && c.members.length === 1 ? placeKind(c.lead) : null; if (c.kind) STADS.push({place: c.lead, kind: c.kind}); });
+  const boxes = cl.map(c => {
+    if (c.kind) { c.n = c.lead.trips.length; c.d = 14; return [c.x - px / 2, c.y - px * 0.45, c.x + px / 2, c.y + px * 0.4]; } const n = c.members.reduce((s, p) => s + p.trips.length, 0); c.n = n; c.d = Math.round(Math.min(22, 11 + Math.log2(n) * 3)); return [c.x - c.d / 2 - 2, c.y - c.d / 2 - 2, c.x + c.d / 2 + 2, c.y + c.d / 2 + 2]; });
   for (const c of cl) {
     const n = c.n, d = c.d;
     const wrap = document.createElement('div');
@@ -548,14 +596,16 @@ function drawPins() {
     wrap.appendChild(el);
     const name = c.members.length > 1 ? clusterName(c.members) : c.lead.n;
     const extra = c.members.length > 1 ? ` <small>+${c.members.length - 1}</small>` : '';
-    el.innerHTML = `<span class="dot">${n > 1 ? n : ''}</span><span class="lbl">${esc(name)}${extra}</span>`;
+    el.innerHTML = c.kind ? `<span class="dot"></span><span class="lbl">${esc(name)}${n > 1 ? ` <small>${n}</small>` : ''}</span>` : `<span class="dot">${n > 1 ? n : ''}</span><span class="lbl">${esc(name)}${extra}</span>`;
+    if (c.kind) { el.classList.add('stad'); el.style.setProperty('--o', Math.round(px * 0.42) + 'px'); }
     el.setAttribute('aria-label', name + ', ' + n + (n === 1 ? ' trip' : ' trips'));
     // label collision against every dot and the labels already placed
     const w = (name.length + (extra ? 3 : 0)) * 7 + 10, box = [c.x + d / 2 + 4, c.y - 9, c.x + d / 2 + 4 + w, c.y + 9];
-    const own = [c.x - d / 2 - 2, c.y - d / 2 - 2];
+    const own = c.kind ? [c.x - px / 2, c.y - px * 0.45] : [c.x - d / 2 - 2, c.y - d / 2 - 2];
     const clash = bx => boxes.some(b => !(b[0] === own[0] && b[1] === own[1]) && !(bx[2] < b[0] || bx[0] > b[2] || bx[3] < b[1] || bx[1] > b[3]));
     const left = [c.x - d / 2 - 4 - w, c.y - 9, c.x - d / 2 - 4, c.y + 9];
-    if (!showLbl) el.querySelector('.lbl').classList.add('hide');
+    if (c.kind) { const o = px * 0.42, sb = [c.x - w / 2, c.y + o - 2, c.x + w / 2, c.y + o + 18]; if (!clash(sb)) boxes.push(sb); else el.querySelector('.lbl').classList.add('hide'); }
+    else if (!showLbl) el.querySelector('.lbl').classList.add('hide');
     else if (!clash(box)) boxes.push(box);
     else if (!clash(left)) { boxes.push(left); el.classList.add('lft'); }
     else el.querySelector('.lbl').classList.add('hide');
@@ -574,7 +624,7 @@ function drawPins() {
   }
 }
 let pinT = 0;
-map.on('moveend', () => { clearTimeout(pinT); pinT = setTimeout(drawPins, 30); });
+map.on('moveend', () => { clearTimeout(pinT); pinT = setTimeout(() => { drawPins(); pushLayers(); }, 30); });
 
 function refresh() {
   PLACES = places();
@@ -588,6 +638,11 @@ const tip = $('#tip');
 function showTip(x, y, html) { tip.innerHTML = html; tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.classList.add('on'); }
 const hideTip = () => tip.classList.remove('on');
 function pickAt(pt) {
+  if (STADS.length && map.getZoom() >= 4.85) {
+    const ids = [...new Set(STADS.map(s => 'stad-' + s.kind))];
+    const so = overlay.pickObject({x: pt.x, y: pt.y, radius: 2, layerIds: ids});
+    if (so && so.object) return {kind: 'stad', p: so.object.place};
+  }
   const o = overlay.pickObject({x: pt.x, y: pt.y, radius: 5, layerIds: ['flights']});
   if (o && o.object) return {kind: 'flight', r: o.object};
   if (S.set.ground && map.getLayer('ground-drive')) {
@@ -607,6 +662,7 @@ map.on('mousemove', e => {
   if (isTouch || picking) return;
   const h = pickAt(e.point);
   if (!h) { hideTip(); map.getCanvas().style.cursor = ''; return; }
+  if (h.kind === 'stad') { const n = h.p.trips.length; showTip(e.originalEvent.clientX, e.originalEvent.clientY, `${esc(h.p.n)} · ${n} trip${n === 1 ? '' : 's'}`); map.getCanvas().style.cursor = 'pointer'; return; }
   if (h.kind === 'country') {
     const n = CC[h.k] || 0;
     if (!n) { hideTip(); map.getCanvas().style.cursor = ''; return; }
@@ -620,7 +676,8 @@ map.on('click', e => {
   if (picking) { finishPick(e.lngLat); return; }
   const h = pickAt(e.point);
   if (!h) return;
-  if (h.kind === 'country') { if (CC[h.k]) openCountry(h.k, h.n); }
+  if (h.kind === 'stad') openPlace([h.p]);
+  else if (h.kind === 'country') { if (CC[h.k]) openCountry(h.k, h.n); }
   else openRoute(h.r);
 });
 

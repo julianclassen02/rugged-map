@@ -1,4 +1,5 @@
-// Curated venues: [name, city, country, lat, lng, extra search words]
+// Curated venues: [name, city, country, lat, lng, extra search words, kind]
+// kind 'studio' draws a broadcast-centre icon; every other venue draws a stadium (look from stadiums.js, or the default)
 // Coordinates are approximate (stadium centre). Anything missing: pick it on the map.
 window.RM_VENUES = [
   ['Emirates Stadium', 'London', 'England', 51.5549, -0.1084, 'arsenal'],
@@ -9,8 +10,8 @@ window.RM_VENUES = [
   ['Selhurst Park', 'London', 'England', 51.3983, -0.0855, 'crystal palace'],
   ['Gtech Community Stadium', 'London', 'England', 51.4882, -0.2889, 'brentford'],
   ['Wembley Stadium', 'London', 'England', 51.5560, -0.2796, 'wembley england fa cup'],
-  ['Premier League studios, Stockley Park', 'London', 'England', 51.5108, -0.4467, 'pls plp premier league productions studio'],
-  ['TNT Sports studios, Olympic Park', 'London', 'England', 51.5466, -0.0237, 'tnt studio here east stratford'],
+  ['Premier League studios, Stockley Park', 'London', 'England', 51.5108, -0.4467, 'pls plp premier league productions studio', 'studio'],
+  ['TNT Sports studios, Olympic Park', 'London', 'England', 51.5466, -0.0237, 'tnt studio here east stratford', 'studio'],
   ['Villa Park', 'Birmingham', 'England', 52.5092, -1.8848, 'aston villa'],
   ['Vitality Stadium', 'Bournemouth', 'England', 50.7352, -1.8384, 'bournemouth dean court'],
   ['American Express Stadium', 'Brighton', 'England', 50.8616, -0.0837, 'brighton amex falmer'],
@@ -29,7 +30,7 @@ window.RM_VENUES = [
   ['Portman Road', 'Ipswich', 'England', 52.0545, 1.1446, 'ipswich'],
   ["St Mary's Stadium", 'Southampton', 'England', 50.9058, -1.3911, 'southampton'],
   ['Kassam Stadium', 'Oxford', 'England', 51.7164, -1.2081, 'oxford united'],
-  ['BBC MediaCity', 'Salford', 'England', 53.4722, -2.2980, 'bbc salford media city'],
+  ['BBC MediaCity', 'Salford', 'England', 53.4722, -2.2980, 'bbc salford media city', 'studio'],
   ['Hampden Park', 'Glasgow', 'Scotland', 55.8258, -4.2520, 'scotland'],
   ['Celtic Park', 'Glasgow', 'Scotland', 55.8497, -4.2055, 'celtic parkhead'],
   ['Ibrox Stadium', 'Glasgow', 'Scotland', 55.8530, -4.3092, 'rangers'],
@@ -95,6 +96,16 @@ window.RM_VENUES = [
   ['Şükrü Saracoğlu Stadium', 'Istanbul', 'Turkey', 40.9877, 29.0369, 'fenerbahce'],
   ['Rams Park', 'Istanbul', 'Turkey', 41.1034, 28.9907, 'galatasaray'],
   ['Atatürk Olympic Stadium', 'Istanbul', 'Turkey', 41.0744, 28.7657, 'ataturk'],
+  ['Estadi Montilivi', 'Girona', 'Spain', 41.9612, 2.8285, 'girona'],
+  ['Stade Bollaert-Delelis', 'Lens', 'France', 50.4329, 2.8150, 'rc lens bollaert'],
+  ['Stade Francis-Le Blé', 'Brest', 'France', 48.4029, -4.4617, 'stade brestois'],
+  ['PreZero Arena', 'Sinsheim', 'Germany', 49.2383, 8.8875, 'hoffenheim'],
+  ['Stadion An der Alten Försterei', 'Berlin', 'Germany', 52.4573, 13.5681, 'union berlin'],
+  ['Volkswagen Arena', 'Wolfsburg', 'Germany', 52.4326, 10.8038, 'vfl wolfsburg'],
+  ['Veltins-Arena', 'Gelsenkirchen', 'Germany', 51.5546, 7.0676, 'schalke arena aufschalke'],
+  ['Stadio Artemio Franchi', 'Florence', 'Italy', 43.7808, 11.2822, 'fiorentina'],
+  ['Fortuna Arena', 'Prague', 'Czechia', 50.0676, 14.4716, 'slavia eden'],
+  ['Tüpraş Stadium', 'Istanbul', 'Turkey', 41.0394, 28.9946, 'besiktas vodafone park'],
   ['Stadion Narodowy', 'Warsaw', 'Poland', 52.2395, 21.0458, 'national stadium'],
   ['Bolt Arena', 'Helsinki', 'Finland', 60.1873, 24.9259, 'hjk'],
   ['Ulleval Stadion', 'Oslo', 'Norway', 59.9488, 10.7343, 'ullevaal'],

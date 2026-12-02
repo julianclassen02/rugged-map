@@ -2,12 +2,21 @@
 
 Work travel map: every trip since 1 Nov 2024 on a globe that flattens as you zoom in, with 3D flight arcs, train and drive lines, and countries shaded by number of trips (England, Scotland, Wales and Northern Ireland separately).
 
-No build step. Files: `index.html`, `venues.js`, `sw.js`, `manifest.webmanifest`, icons, `lib/` (MapLibre GL 5.24.1, deck.gl 9.4.1 path and scatter layers, topojson-client) and `data/` (Natural Earth shapes, OurAirports airports, cities).
+No build step. Files: `index.html`, `venues.js`, `stadiums.js`, `sw.js`, `manifest.webmanifest`, icons, `lib/` (MapLibre GL 5.24.1, deck.gl 9.4.1 path, scatter and simple-mesh layers, topojson-client) and `data/` (Natural Earth shapes, OurAirports airports, cities).
 
 ## Hosting
 
 GitHub Pages, like Kitchen Table and Gym: repo `rugged-map`, Settings > Pages > Deploy from branch > main / root.
 On iPhone: open the Pages address in Safari > Share > Add to Home Screen.
+
+## Stadium icons (v1.1)
+
+From about UK-level zoom, each venue you've been to shows as a small 3D stadium at a fixed screen size, with its name underneath. The map is a globe at World and Europe and turns flat as you zoom in past that, which the 3D models need.
+
+- `stadiums.js` holds one look per stadium (shape, tiers, roof, seat and facade colours, extras like Wembley's arch, Dortmund's yellow pylons, San Siro's towers, Berlin's open Marathon gate). About 100 venues: all Premier League grounds plus Champions League clubs across Spain, Germany, Italy, France, Portugal, the Netherlands, Scotland and more.
+- Venues not in the list get a default stadium. The three studios (Stockley Park, TNT Olympic Park, MediaCity) get a broadcast-centre icon. A trip whose venue is just a city keeps a plain pin.
+- Pitch orientations are not real (all north–south except Wembley).
+- To add or tweak a stadium, edit its line in `stadiums.js` (the field list is at the top of the file).
 
 ## Using it
 
