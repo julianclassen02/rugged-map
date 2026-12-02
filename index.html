@@ -85,6 +85,8 @@ button{cursor:pointer}
 .pin.stad .lbl{position:absolute;left:calc(var(--d) / 2);top:calc(var(--d) / 2 + var(--o));transform:translateX(-50%);pointer-events:auto;cursor:pointer;background:rgba(255,255,255,.88);padding:1px 7px;border-radius:7px;text-shadow:none;box-shadow:0 1px 3px rgba(30,42,51,.15)}
 .pin.stad.side .lbl{left:calc(var(--d) / 2 + var(--hr));top:calc(var(--d) / 2 - var(--up));transform:translateY(-50%)}
 .pin.stad.side.sl .lbl{left:auto;right:calc(var(--d) / 2 + var(--hr));transform:translateY(-50%)}
+.pin.flat .pinsvg{position:absolute;left:calc(var(--d) / 2 - var(--H) * .147);top:calc(var(--d) / 2 - var(--H) * .977);width:calc(var(--H) * .765);height:var(--H);pointer-events:auto;cursor:pointer;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(30,42,51,.4));transition:transform .12s;transform-origin:19% 98%}
+.pin.flat:hover .pinsvg,.pin.flat.sel .pinsvg{transform:scale(1.18)}
 .pin.stad .lbl small{color:var(--red2);font-weight:700}
 .pin.lft{flex-direction:row-reverse;left:auto;right:calc(var(--d) / -2)}
 .pin:hover .dot,.pin.sel .dot{background:var(--red)}
@@ -208,15 +210,16 @@ body.picking #map canvas{cursor:crosshair!important}
 <div id="pickbar" class="float"><span>Tap the map to place the venue</span><button class="btn" type="button" id="pickcancel">Cancel</button></div>
 <aside id="panel" class="float" aria-hidden="true"><div class="grab"></div><header><div style="flex:1"><h2 id="ptitle"></h2><p id="psub"></p></div><button class="x" type="button" id="pclose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body" id="pbody"></div><div class="foot" id="pfoot" hidden></div></aside>
 <div id="tip"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#6A737A"/><stop offset=".55" stop-color="#E4E8EB"/><stop offset="1" stop-color="#8D959B"/></linearGradient><radialGradient id="pb" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#FF7B6E"/><stop offset=".45" stop-color="#E2302B"/><stop offset="1" stop-color="#8E1511"/></radialGradient></defs></svg>
 
-<script src="venues.js?v=1.3.2" charset="utf-8"></script>
-<script src="stadiums.js?v=1.3.2" charset="utf-8"></script>
+<script src="venues.js?v=1.3.3" charset="utf-8"></script>
+<script src="stadiums.js?v=1.3.3" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.3.2';
+const APP_V = '1.3.3';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -388,7 +391,7 @@ const map = new maplibregl.Map({
   container: 'map',
   style: {
     version: 8,
-    projection: {type: ['interpolate', ['linear'], ['zoom'], 2.3, 'vertical-perspective', 2.6, 'mercator']},
+    projection: {type: ['interpolate', ['linear'], ['zoom'], 4.35, 'vertical-perspective', 4.65, 'mercator']},
     sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.55, 3, 0.2, 5, 0], 'sky-color': '#F4F2EC', 'horizon-color': '#FFFFFF', 'fog-color': '#F4F2EC'},
     sources: {},
     layers: [{id: 'sea', type: 'background', paint: {'background-color': '#DCE6E8'}}]
@@ -400,7 +403,7 @@ const map = new maplibregl.Map({
 map.touchZoomRotate.disableRotation();
 
 // deck.gl only understands 'globe' or 'mercator'; tell it which one the map is closest to
-const PROJ_Z = 2.45;
+const PROJ_Z = 4.5;
 map.getProjection = () => ({type: map.getZoom() < PROJ_Z ? 'globe' : 'mercator'});
 const overlay = new RMLib.MapboxOverlay({interleaved: true, layers: []});
 map.addControl(overlay);
@@ -509,11 +512,10 @@ map.on('dragstart', e => { if (e.originalEvent) document.querySelectorAll('#pres
 
 // ---------- zoom levels ----------
 // world: shading only. continent: pins, labels, flight arcs, ground lines. local (country / city): stadiums, ground lines, no arcs.
-const lvWorld = () => Math.max(worldZoom() + 0.4, 2.6); // anything near or below the World preset's zoom counts as the world view
+const lvWorld = () => worldZoom() + 0.4; // anything near or below the World preset's zoom counts as the world view
 const level = () => { const z = map.getZoom(); return z < lvWorld() ? 'world' : z < STAD_Z ? 'continent' : 'local'; };
 const ramp = (z, a, b) => Math.max(0, Math.min(1, (z - a) / (b - a)));
-const routeVis = () => { const z = map.getZoom(), w = lvWorld(); return Math.min(pinVis(), 1 - ramp(z, 4.2, STAD_Z)); };
-const pinVis = () => ramp(map.getZoom(), lvWorld(), lvWorld() + 0.12); // pins and arcs fade in as the map leaves the globe // flight arcs fade in leaving world view, out entering country view
+const routeVis = () => { const z = map.getZoom(), w = lvWorld(); return Math.min(ramp(z, w - 0.1, w + 0.2), 1 - ramp(z, 4.2, STAD_Z)); }; // flight arcs fade in leaving world view, out entering country view
 let lvlNow = '', shadowOp = -1;
 function applyLevel() {
   const lv = level(), z = map.getZoom();
@@ -599,21 +601,13 @@ function stadLayers() {
     });
   });
 }
-let PINS = [];
-const pinPx = n => 22 + Math.min(8, Math.log2(n) * 3); // pin height in screen pixels (before tilt)
-function pinLayers() {
-  const op = pinVis();
-  if (op < 0.02 || !PINS.length || !RM_STADIUM.pin) return [];
-  const mpp = 40075016.686 / (512 * 2 ** map.getZoom());
-  return [new RMLib.SimpleMeshLayer({
-    id: 'pins', data: PINS, mesh: RM_STADIUM.pin().mesh, pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 70],
-    opacity: op, material: MAT, sizeScale: mpp, getPosition: c => [c.lead.lng, c.lead.lat], getColor: [255, 255, 255], getOrientation: [0, 0, 0],
-    getScale: c => { const k = Math.cos(c.lead.lat * R) * pinPx(c.n); return [k, k, k]; }
-  })];
-}
-function pushLayers() { overlay.setProps({layers: routeLayers().concat(pinLayers(), stadLayers())}); }
+// 📍-style pin: glossy red ball on a silver needle leaning right; tip at the place. Geometry relative to the tip, as fractions of the pin height.
+const PIN_HX = 8 / 34, PIN_HY = 20.5 / 34, PIN_HR = 7.5 / 34;
+const PIN_SVG = '<svg class="pinsvg" viewBox="0 0 26 34" aria-hidden="true"><path d="M5 33.2 L12.2 14 L14.6 14.8 Z" fill="url(#pn)"/><circle cx="13" cy="12.5" r="7.5" fill="url(#pb)"/><ellipse cx="10.4" cy="9.2" rx="2.6" ry="1.7" transform="rotate(-35 10.4 9.2)" fill="#fff" opacity=".85"/></svg>';
+const pinPx = n => 24 + Math.min(8, Math.log2(n) * 3); // pin height in screen pixels
+function pushLayers() { overlay.setProps({layers: routeLayers().concat(stadLayers())}); }
 let zoomRaf = 0;
-map.on('zoom', () => { if (zoomRaf) return; zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; applyLevel(); if (STADS.length || PINS.length || ROUTES.fl.length) pushLayers(); }); });
+map.on('zoom', () => { if (zoomRaf) return; zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; applyLevel(); if (STADS.length || ROUTES.fl.length) pushLayers(); }); });
 map.on('zoomend', applyLevel);
 const arcFade = () => { const z = map.getZoom(); return (z < 6.5 ? 1 : z > 8.5 ? 0.35 : 1 - (z - 6.5) * 0.325) * routeVis(); };
 function routeLayers() { // flight arcs and airport dots; hidden in world and country/city views
@@ -679,14 +673,13 @@ function drawPins() {
     if (c) c.members.push(p); else cl.push({x: pt.x, y: pt.y, lead: p, members: [p]});
   }
   const showLbl = S.set.labels;
-  STADS = []; PINS = [];
-  cl.forEach(c => { c.kind = stadMode && c.members.length === 1 ? placeKind(c.lead) : null; if (c.kind) STADS.push({place: c.lead, kind: c.kind}); else PINS.push(c); });
-  const PH = (RM_STADIUM.pin && RM_STADIUM.pin().head) || {x: 0.35, z: 0.85, r: 0.26}, sp = Math.sin(map.getPitch() * R);
+  STADS = [];
+  cl.forEach(c => { c.kind = stadMode && c.members.length === 1 ? placeKind(c.lead) : null; if (c.kind) STADS.push({place: c.lead, kind: c.kind}); });
   const boxes = cl.map(c => {
     c.n = c.members.reduce((s, p) => s + p.trips.length, 0);
     if (c.kind) { c.d = 14; return [c.x - px / 2, c.y - px * 0.45, c.x + px / 2, c.y + px * 0.4]; }
-    const h = pinPx(c.n); c.d = 14; c.hx = c.x + h * PH.x; c.hy = c.y - h * PH.z * sp; c.hr = h * PH.r; c.h = c.y - c.hy + c.hr;
-    return [Math.min(c.x, c.hx - c.hr), c.hy - c.hr, c.hx + c.hr, c.y + 3]; });
+    const h = pinPx(c.n); c.d = 14; c.H = h; c.hx = c.x + h * PIN_HX; c.hy = c.y - h * PIN_HY; c.hr = h * PIN_HR;
+    return [c.x - 1, c.hy - c.hr, c.hx + c.hr, c.y + 2]; });
   for (const c of cl) {
     const n = c.n, d = c.d;
     const wrap = document.createElement('div');
@@ -697,13 +690,14 @@ function drawPins() {
     el.style.setProperty('--d', d + 'px');
     wrap.appendChild(el);
     const name = c.members.length > 1 ? clusterName(c.members) : c.lead.n;
-    el.innerHTML = `<span class="dot"></span><span class="lbl">${esc(name)}${n > 1 ? ` <small>${n}</small>` : ''}</span>`;
+    el.innerHTML = `${c.kind ? '<span class="dot"></span>' : PIN_SVG}<span class="lbl">${esc(name)}${n > 1 ? ` <small>${n}</small>` : ''}</span>`;
     const o = c.kind ? Math.round(px * 0.42) : 5;
     el.classList.add('stad'); el.style.setProperty('--o', o + 'px');
+    if (!c.kind) { el.classList.add('flat'); el.style.setProperty('--H', c.H + 'px'); }
     el.setAttribute('aria-label', name + ', ' + n + (n === 1 ? ' trip' : ' trips'));
     // label collision against every dot and the labels already placed
     const w = (name.length + (n > 1 ? 3 : 0)) * 7 + 14;
-    const own = c.kind ? [c.x - px / 2, c.y - px * 0.45] : [Math.min(c.x, c.hx - c.hr), c.hy - c.hr];
+    const own = c.kind ? [c.x - px / 2, c.y - px * 0.45] : [c.x - 1, c.hy - c.hr];
     const clash = bx => bx[0] < 4 || bx[2] > innerWidth - 4 || boxes.some(b => !(b[0] === own[0] && b[1] === own[1]) && !(bx[2] < b[0] || bx[0] > b[2] || bx[3] < b[1] || bx[1] > b[3]));
     const sb = [c.x - w / 2, c.y + o - 2, c.x + w / 2, c.y + o + 18];
     const hy = c.hy || c.y, hx = c.hx || c.x, hr = c.hr || 0; // pin head centre and radius on screen
@@ -749,10 +743,6 @@ function pickAt(pt) {
     const so = overlay.pickObject({x: pt.x, y: pt.y, radius: 2, layerIds: ids});
     if (so && so.object) return {kind: 'stad', p: so.object.place};
   }
-  if (PINS.length && pinVis() > 0.5) {
-    const po = overlay.pickObject({x: pt.x, y: pt.y, radius: isTouch ? 8 : 5, layerIds: ['pins']});
-    if (po && po.object) return {kind: 'pin', c: po.object};
-  }
   const o = S.set.arcs && arcFade() > 0.5 ? overlay.pickObject({x: pt.x, y: pt.y, radius: 5, layerIds: ['flights']}) : null;
   if (o && o.object) return {kind: 'flight', r: o.object};
   if (S.set.ground && map.getLayer('ground-drive')) {
@@ -772,7 +762,6 @@ map.on('mousemove', e => {
   if (isTouch || picking) return;
   const h = pickAt(e.point);
   if (!h) { hideTip(); map.getCanvas().style.cursor = ''; return; }
-  if (h.kind === 'pin') { const c = h.c, nm = c.members.length > 1 ? clusterName(c.members) + ` · ${c.members.length} places` : c.lead.n; showTip(e.originalEvent.clientX, e.originalEvent.clientY, `${esc(nm)} · ${c.n} trip${c.n === 1 ? '' : 's'}`); map.getCanvas().style.cursor = 'pointer'; return; }
   if (h.kind === 'stad') { const n = h.p.trips.length; showTip(e.originalEvent.clientX, e.originalEvent.clientY, `${esc(h.p.n)} · ${n} trip${n === 1 ? '' : 's'}`); map.getCanvas().style.cursor = 'pointer'; return; }
   if (h.kind === 'country') {
     const n = CC[h.k] || 0;
@@ -787,8 +776,7 @@ map.on('click', e => {
   if (picking) { finishPick(e.lngLat); return; }
   const h = pickAt(e.point);
   if (!h) return;
-  if (h.kind === 'pin') clusterClick(h.c);
-  else if (h.kind === 'stad') openPlace([h.p]);
+  if (h.kind === 'stad') openPlace([h.p]);
   else if (h.kind === 'country') zoomCountry(h.k, h.n);
   else openRoute(h.r);
 });
