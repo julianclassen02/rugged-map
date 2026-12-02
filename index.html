@@ -83,6 +83,8 @@ button{cursor:pointer}
 .pin .lbl.hide{display:none}
 .pin.stad .dot{opacity:0}
 .pin.stad .lbl{position:absolute;left:calc(var(--d) / 2);top:calc(var(--d) / 2 + var(--o));transform:translateX(-50%);pointer-events:auto;cursor:pointer;background:rgba(255,255,255,.88);padding:1px 7px;border-radius:7px;text-shadow:none;box-shadow:0 1px 3px rgba(30,42,51,.15)}
+.pin.stad.side .lbl{left:calc(var(--d) / 2 + var(--hr));top:calc(var(--d) / 2 - var(--up));transform:translateY(-50%)}
+.pin.stad.side.sl .lbl{left:auto;right:calc(var(--d) / 2 + var(--hr));transform:translateY(-50%)}
 .pin.stad .lbl small{color:var(--red2);font-weight:700}
 .pin.lft{flex-direction:row-reverse;left:auto;right:calc(var(--d) / -2)}
 .pin:hover .dot,.pin.sel .dot{background:var(--red)}
@@ -214,7 +216,7 @@ body.picking #map canvas{cursor:crosshair!important}
 <script>
 {
 'use strict';
-const APP_V = '1.2';
+const APP_V = '1.3';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -386,7 +388,7 @@ const map = new maplibregl.Map({
   container: 'map',
   style: {
     version: 8,
-    projection: {type: ['interpolate', ['linear'], ['zoom'], 4.35, 'vertical-perspective', 4.65, 'mercator']},
+    projection: {type: ['interpolate', ['linear'], ['zoom'], 2.3, 'vertical-perspective', 2.6, 'mercator']},
     sky: {'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.55, 3, 0.2, 5, 0], 'sky-color': '#F4F2EC', 'horizon-color': '#FFFFFF', 'fog-color': '#F4F2EC'},
     sources: {},
     layers: [{id: 'sea', type: 'background', paint: {'background-color': '#DCE6E8'}}]
@@ -398,7 +400,7 @@ const map = new maplibregl.Map({
 map.touchZoomRotate.disableRotation();
 
 // deck.gl only understands 'globe' or 'mercator'; tell it which one the map is closest to
-const PROJ_Z = 4.5;
+const PROJ_Z = 2.45;
 map.getProjection = () => ({type: map.getZoom() < PROJ_Z ? 'globe' : 'mercator'});
 const overlay = new RMLib.MapboxOverlay({interleaved: true, layers: []});
 map.addControl(overlay);
@@ -507,10 +509,11 @@ map.on('dragstart', e => { if (e.originalEvent) document.querySelectorAll('#pres
 
 // ---------- zoom levels ----------
 // world: shading only. continent: pins, labels, flight arcs, ground lines. local (country / city): stadiums, ground lines, no arcs.
-const lvWorld = () => worldZoom() + 0.4; // anything near or below the World preset's zoom counts as the world view
+const lvWorld = () => Math.max(worldZoom() + 0.4, 2.6); // anything near or below the World preset's zoom counts as the world view
 const level = () => { const z = map.getZoom(); return z < lvWorld() ? 'world' : z < STAD_Z ? 'continent' : 'local'; };
 const ramp = (z, a, b) => Math.max(0, Math.min(1, (z - a) / (b - a)));
-const routeVis = () => { const z = map.getZoom(), w = lvWorld(); return Math.min(ramp(z, w - 0.1, w + 0.2), 1 - ramp(z, 4.2, STAD_Z)); }; // flight arcs fade in leaving world view, out entering country view
+const routeVis = () => { const z = map.getZoom(), w = lvWorld(); return Math.min(pinVis(), 1 - ramp(z, 4.2, STAD_Z)); };
+const pinVis = () => ramp(map.getZoom(), lvWorld(), lvWorld() + 0.12); // pins and arcs fade in as the map leaves the globe // flight arcs fade in leaving world view, out entering country view
 let lvlNow = '', shadowOp = -1;
 function applyLevel() {
   const lv = level(), z = map.getZoom();
@@ -596,9 +599,21 @@ function stadLayers() {
     });
   });
 }
-function pushLayers() { overlay.setProps({layers: routeLayers().concat(stadLayers())}); }
+let PINS = [];
+const pinPx = n => 30 + Math.min(16, Math.log2(n) * 5);
+function pinLayers() {
+  const op = pinVis();
+  if (op < 0.02 || !PINS.length) return [];
+  const mpp = 40075016.686 / (512 * 2 ** map.getZoom());
+  return [new RMLib.SimpleMeshLayer({
+    id: 'pins', data: PINS, mesh: RM_STADIUM.pin().mesh, pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 70],
+    opacity: op, material: MAT, sizeScale: mpp, getPosition: c => [c.lead.lng, c.lead.lat], getColor: [255, 255, 255], getOrientation: [0, 0, 0],
+    getScale: c => { const k = Math.cos(c.lead.lat * R) * pinPx(c.n); return [k, k, k * 1.7]; }
+  })];
+}
+function pushLayers() { overlay.setProps({layers: routeLayers().concat(pinLayers(), stadLayers())}); }
 let zoomRaf = 0;
-map.on('zoom', () => { if (zoomRaf) return; zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; applyLevel(); if (STADS.length || ROUTES.fl.length) pushLayers(); }); });
+map.on('zoom', () => { if (zoomRaf) return; zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; applyLevel(); if (STADS.length || PINS.length || ROUTES.fl.length) pushLayers(); }); });
 map.on('zoomend', applyLevel);
 const arcFade = () => { const z = map.getZoom(); return (z < 6.5 ? 1 : z > 8.5 ? 0.35 : 1 - (z - 6.5) * 0.325) * routeVis(); };
 function routeLayers() { // flight arcs and airport dots; hidden in world and country/city views
@@ -664,10 +679,14 @@ function drawPins() {
     if (c) c.members.push(p); else cl.push({x: pt.x, y: pt.y, lead: p, members: [p]});
   }
   const showLbl = S.set.labels;
-  STADS = [];
-  cl.forEach(c => { c.kind = stadMode && c.members.length === 1 ? placeKind(c.lead) : null; if (c.kind) STADS.push({place: c.lead, kind: c.kind}); });
+  STADS = []; PINS = [];
+  cl.forEach(c => { c.kind = stadMode && c.members.length === 1 ? placeKind(c.lead) : null; if (c.kind) STADS.push({place: c.lead, kind: c.kind}); else PINS.push(c); });
+  const tilt = Math.min(1.1, Math.sin(map.getPitch() * R) * 1.5 + 0.15);
   const boxes = cl.map(c => {
-    if (c.kind) { c.n = c.lead.trips.length; c.d = 14; return [c.x - px / 2, c.y - px * 0.45, c.x + px / 2, c.y + px * 0.4]; } const n = c.members.reduce((s, p) => s + p.trips.length, 0); c.n = n; c.d = Math.round(Math.min(22, 11 + Math.log2(n) * 3)); return [c.x - c.d / 2 - 2, c.y - c.d / 2 - 2, c.x + c.d / 2 + 2, c.y + c.d / 2 + 2]; });
+    c.n = c.members.reduce((s, p) => s + p.trips.length, 0);
+    if (c.kind) { c.d = 14; return [c.x - px / 2, c.y - px * 0.45, c.x + px / 2, c.y + px * 0.4]; }
+    const h = pinPx(c.n); c.d = 14; c.h = h * tilt;
+    return [c.x - h * 0.27, c.y - c.h, c.x + h * 0.27, c.y + 3]; });
   for (const c of cl) {
     const n = c.n, d = c.d;
     const wrap = document.createElement('div');
@@ -678,33 +697,36 @@ function drawPins() {
     el.style.setProperty('--d', d + 'px');
     wrap.appendChild(el);
     const name = c.members.length > 1 ? clusterName(c.members) : c.lead.n;
-    const extra = c.members.length > 1 ? ` <small>+${c.members.length - 1}</small>` : '';
-    el.innerHTML = c.kind ? `<span class="dot"></span><span class="lbl">${esc(name)}${n > 1 ? ` <small>${n}</small>` : ''}</span>` : `<span class="dot">${n > 1 ? n : ''}</span><span class="lbl">${esc(name)}${extra}</span>`;
-    if (c.kind) { el.classList.add('stad'); el.style.setProperty('--o', Math.round(px * 0.42) + 'px'); }
+    el.innerHTML = `<span class="dot"></span><span class="lbl">${esc(name)}${n > 1 ? ` <small>${n}</small>` : ''}</span>`;
+    const o = c.kind ? Math.round(px * 0.42) : 6;
+    el.classList.add('stad'); el.style.setProperty('--o', o + 'px');
     el.setAttribute('aria-label', name + ', ' + n + (n === 1 ? ' trip' : ' trips'));
     // label collision against every dot and the labels already placed
-    const w = (name.length + (extra ? 3 : 0)) * 7 + 10, box = [c.x + d / 2 + 4, c.y - 9, c.x + d / 2 + 4 + w, c.y + 9];
-    const own = c.kind ? [c.x - px / 2, c.y - px * 0.45] : [c.x - d / 2 - 2, c.y - d / 2 - 2];
-    const clash = bx => boxes.some(b => !(b[0] === own[0] && b[1] === own[1]) && !(bx[2] < b[0] || bx[0] > b[2] || bx[3] < b[1] || bx[1] > b[3]));
-    const left = [c.x - d / 2 - 4 - w, c.y - 9, c.x - d / 2 - 4, c.y + 9];
-    if (c.kind) { const o = px * 0.42, sb = [c.x - w / 2, c.y + o - 2, c.x + w / 2, c.y + o + 18]; if (!clash(sb)) boxes.push(sb); else el.querySelector('.lbl').classList.add('hide'); }
-    else if (!showLbl) el.querySelector('.lbl').classList.add('hide');
-    else if (!clash(box)) boxes.push(box);
-    else if (!clash(left)) { boxes.push(left); el.classList.add('lft'); }
+    const w = (name.length + (n > 1 ? 3 : 0)) * 7 + 14;
+    const own = c.kind ? [c.x - px / 2, c.y - px * 0.45] : [c.x - pinPx(c.n) * 0.3, c.y - c.h];
+    const clash = bx => bx[0] < 4 || bx[2] > innerWidth - 4 || boxes.some(b => !(b[0] === own[0] && b[1] === own[1]) && !(bx[2] < b[0] || bx[0] > b[2] || bx[3] < b[1] || bx[1] > b[3]));
+    const sb = [c.x - w / 2, c.y + o - 2, c.x + w / 2, c.y + o + 18];
+    const hy = c.y - (c.h || 0) * 0.78, hr = pinPx(c.n) * 0.3; // pin head centre and half width
+    const rb = [c.x + hr + 3, hy - 10, c.x + hr + 3 + w, hy + 10], lb = [c.x - hr - 3 - w, hy - 10, c.x - hr - 3, hy + 10];
+    if (!c.kind && !showLbl) el.querySelector('.lbl').classList.add('hide');
+    else if (!clash(sb)) boxes.push(sb);
+    else if (!c.kind && !clash(rb)) { boxes.push(rb); el.classList.add('side'); }
+    else if (!c.kind && !clash(lb)) { boxes.push(lb); el.classList.add('side', 'sl'); }
     else el.querySelector('.lbl').classList.add('hide');
+    if (!c.kind) { el.style.setProperty('--up', Math.round((c.h || 0) * 0.78) + 'px'); el.style.setProperty('--hr', Math.round(hr + 3) + 'px'); }
     wrap.addEventListener('mousedown', e => e.stopPropagation());
     wrap.addEventListener('touchstart', e => e.stopPropagation(), {passive: true});
-    el.addEventListener('click', e => {
-      e.stopPropagation();
-      if (c.members.length > 1 && map.getZoom() < 9.3) {
-        const b = new maplibregl.LngLatBounds();
-        c.members.forEach(p => b.extend([p.lng, p.lat]));
-        const cam = map.cameraForBounds(b, {padding: Object.assign(pad(), {top: 120, bottom: 120, left: 120})});
-        map.flyTo({center: cam.center, zoom: Math.min(9.6, Math.max(cam.zoom, map.getZoom() + 1.5)), duration: reduce ? 0 : 1100});
-      } else openPlace(c.members);
-    });
+    el.addEventListener('click', e => { e.stopPropagation(); clusterClick(c); });
     MARKERS.push(new maplibregl.Marker({element: wrap, anchor: 'center'}).setLngLat([c.lead.lng, c.lead.lat]).addTo(map));
   }
+}
+function clusterClick(c) {
+  if (c.members.length > 1 && map.getZoom() < 9.3) {
+    const b = new maplibregl.LngLatBounds();
+    c.members.forEach(p => b.extend([p.lng, p.lat]));
+    const cam = map.cameraForBounds(b, {padding: Object.assign(pad(), {top: 120, bottom: 120, left: 120})});
+    map.flyTo({center: cam.center, zoom: Math.min(9.6, Math.max(cam.zoom, map.getZoom() + 1.5)), duration: reduce ? 0 : 1100});
+  } else openPlace(c.members);
 }
 let pinT = 0;
 map.on('moveend', () => { clearTimeout(pinT); pinT = setTimeout(() => { drawPins(); pushLayers(); }, 30); });
@@ -727,6 +749,10 @@ function pickAt(pt) {
     const so = overlay.pickObject({x: pt.x, y: pt.y, radius: 2, layerIds: ids});
     if (so && so.object) return {kind: 'stad', p: so.object.place};
   }
+  if (PINS.length && pinVis() > 0.5) {
+    const po = overlay.pickObject({x: pt.x, y: pt.y, radius: isTouch ? 8 : 5, layerIds: ['pins']});
+    if (po && po.object) return {kind: 'pin', c: po.object};
+  }
   const o = S.set.arcs && arcFade() > 0.5 ? overlay.pickObject({x: pt.x, y: pt.y, radius: 5, layerIds: ['flights']}) : null;
   if (o && o.object) return {kind: 'flight', r: o.object};
   if (S.set.ground && map.getLayer('ground-drive')) {
@@ -746,6 +772,7 @@ map.on('mousemove', e => {
   if (isTouch || picking) return;
   const h = pickAt(e.point);
   if (!h) { hideTip(); map.getCanvas().style.cursor = ''; return; }
+  if (h.kind === 'pin') { const c = h.c, nm = c.members.length > 1 ? clusterName(c.members) + ` · ${c.members.length} places` : c.lead.n; showTip(e.originalEvent.clientX, e.originalEvent.clientY, `${esc(nm)} · ${c.n} trip${c.n === 1 ? '' : 's'}`); map.getCanvas().style.cursor = 'pointer'; return; }
   if (h.kind === 'stad') { const n = h.p.trips.length; showTip(e.originalEvent.clientX, e.originalEvent.clientY, `${esc(h.p.n)} · ${n} trip${n === 1 ? '' : 's'}`); map.getCanvas().style.cursor = 'pointer'; return; }
   if (h.kind === 'country') {
     const n = CC[h.k] || 0;
@@ -760,7 +787,8 @@ map.on('click', e => {
   if (picking) { finishPick(e.lngLat); return; }
   const h = pickAt(e.point);
   if (!h) return;
-  if (h.kind === 'stad') openPlace([h.p]);
+  if (h.kind === 'pin') clusterClick(h.c);
+  else if (h.kind === 'stad') openPlace([h.p]);
   else if (h.kind === 'country') zoomCountry(h.k, h.n);
   else openRoute(h.r);
 });

@@ -352,12 +352,38 @@
     return {mesh: m.out(), span: 120, bearing: 0};
   }
 
+  // ---------- map pin: red ball head on a dark needle, height 1, tip at the origin ----------
+  function buildPin() {
+    const P = [], C = [], N = [];
+    const v = (p, n, c) => { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); C.push(c[0], c[1], c[2]); };
+    const head = hex('#E4572E'), needle = hex('#2A3640'), hi = hex('#F08A68');
+    // needle: cone from the tip (0,0,0) up into the head
+    const k = 12, r0 = 0.065, z1 = 0.66;
+    for (let i = 0; i < k; i++) {
+      const a0 = i / k * 2 * Math.PI, a1 = (i + 1) / k * 2 * Math.PI, sl = r0 / z1;
+      const n0 = [Math.cos(a0), Math.sin(a0), sl], n1 = [Math.cos(a1), Math.sin(a1), sl];
+      v([0, 0, 0], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), sl], needle);
+      v([r0 * Math.cos(a0), r0 * Math.sin(a0), z1], n0, needle);
+      v([r0 * Math.cos(a1), r0 * Math.sin(a1), z1], n1, needle);
+    }
+    // head: smooth sphere, lighter towards the top
+    const R = 0.27, cz = 1 - R, lat = 12, lon = 20;
+    const pt = (i, j) => { const th = i / lat * Math.PI, ph = j / lon * 2 * Math.PI; const n = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)]; return {p: [n[0] * R, n[1] * R, cz + n[2] * R], n}; };
+    const col = n => { const f = Math.max(0, n[2]) ** 3 * 0.55; return head.map((x, i) => x + (hi[i] - x) * f); };
+    for (let i = 0; i < lat; i++) for (let j = 0; j < lon; j++) {
+      const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
+      [[a, b, c], [a, c, d]].forEach(t => t.forEach(q => v(q.p, q.n, col(q.n))));
+    }
+    return {mesh: {attributes: {positions: {value: new Float32Array(P), size: 3}, colors: {value: new Float32Array(C), size: 3}, normals: {value: new Float32Array(N), size: 3}}}};
+  }
+
   const nk = k => String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').toLowerCase().trim();
   const byKey = {};
   Object.keys(S).forEach(k => { byKey[nk(k)] = S[k]; });
   const cache = {};
   window.RM_STADIUM = {
     specs: S,
+    pin: () => cache.__pin || (cache.__pin = buildPin()),
     has: name => !!byKey[nk(name)],
     key: name => byKey[nk(name)] ? nk(name) : 'generic',
     get(key) {
