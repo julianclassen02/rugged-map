@@ -15,6 +15,10 @@ On iPhone: open the Pages address in Safari > Share > Add to Home Screen.
 - Country or city (UK, London, or click any country): 3D stadium icons replace single-venue pins (pins remain for city groups and places without a venue), train and drive lines, no flight arcs.
 - Clicking a country on the map flies to a view of its mainland.
 
+## Overlaps (v1.4)
+- At country zoom, stadiums that would overlap share one pin, with no label. Hovering it lists the places.
+- At city zoom (about London level and closer) nothing is merged. Stadiums that would sit on top of each other are nudged apart on screen, by a small capped amount, with a dotted line back to the true spot. This works in every city, and the nudge is recomputed at each zoom.
+
 ## Stadium icons (v1.1)
 
 From about UK-level zoom, each venue you've been to shows as a small 3D stadium at a fixed screen size, with its name underneath. The map is a globe at World and Europe and turns flat as you zoom in past that, which the 3D models need.

@@ -1,5 +1,5 @@
 // Rugged Map service worker: libraries and map data cache-first, the page itself network-first.
-const C = 'rm-v1.3.4';
+const C = 'rm-v1.4';
 const CORE = ['./', 'index.html', 'venues.js', 'stadiums.js', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css', 'lib/deck-bundle.js', 'data/countries.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
