@@ -11,9 +11,12 @@ On iPhone: open the Pages address in Safari > Share > Add to Home Screen.
 
 ## Zoom levels (v1.2)
 - World: shaded countries only. No pins, labels or paths.
-- Europe (continent): map pins styled after the 📍 emoji (glossy red ball on a silver needle, slightly taller with more trips) and flight arcs, no text labels (they appear at country zoom), plus, train and drive lines. The map stays a globe through Europe and flattens near UK level (v1.3.3).
+- Europe (continent): map pins styled after the 📍 emoji (glossy red ball on a silver needle, slightly taller with more trips) and flight arcs, plus, train and drive lines. The map stays a globe through Europe and flattens near UK level (v1.3.3).
 - Country or city (UK, London, or click any country): 3D stadium icons replace single-venue pins (pins remain for city groups and places without a venue), train and drive lines, no flight arcs.
 - Clicking a country on the map flies to a view of its mainland.
+
+## Names (v1.4.1)
+There are no text labels on the map. A stadium or pin shows its name on hover (laptop) or when tapped (phone). Countries have no hover label.
 
 ## Overlaps (v1.4)
 - At country zoom, stadiums that would overlap share one pin, with no label. Hovering it lists the places.

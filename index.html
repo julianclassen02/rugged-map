@@ -212,14 +212,14 @@ body.picking #map canvas{cursor:crosshair!important}
 <div id="tip"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#6A737A"/><stop offset=".55" stop-color="#E4E8EB"/><stop offset="1" stop-color="#8D959B"/></linearGradient><radialGradient id="pb" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#FF7B6E"/><stop offset=".45" stop-color="#E2302B"/><stop offset="1" stop-color="#8E1511"/></radialGradient></defs></svg>
 
-<script src="venues.js?v=1.4" charset="utf-8"></script>
-<script src="stadiums.js?v=1.4" charset="utf-8"></script>
+<script src="venues.js?v=1.4.1" charset="utf-8"></script>
+<script src="stadiums.js?v=1.4.1" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.4';
+const APP_V = '1.4.1';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -706,7 +706,6 @@ function drawPins() {
     const c = cl.find(c => Math.hypot(c.x - pt.x, c.y - pt.y) < rad);
     if (c) c.members.push(p); else cl.push({x: pt.x, y: pt.y, lead: p, members: [p]});
   }
-  const showLbl = S.set.labels && stadMode; // no text labels at continent level, only pins and flight paths
   STADS = [];
   cl.forEach(c => { c.kind = stadMode && c.members.length === 1 ? placeKind(c.lead) : null; });
   const feats = nudge ? spreadStadiums(cl, px) : [];
@@ -740,11 +739,7 @@ function drawPins() {
     const sb = [c.x - w / 2, c.y + o - 2, c.x + w / 2, c.y + o + 18];
     const hy = c.hy || c.y, hx = c.hx || c.x, hr = c.hr || 0; // pin head centre and radius on screen
     const rb = [hx + hr + 3, hy - 10, hx + hr + 3 + w, hy + 10], lb = [c.x - hr - 3 - w, hy - 10, c.x - hr - 3, hy + 10];
-    if (grp || (!c.kind && !showLbl)) el.querySelector('.lbl').classList.add('hide'); // a pin for several places never carries one place's name
-    else if (!clash(sb)) boxes.push(sb);
-    else if (!c.kind && !clash(rb)) { boxes.push(rb); el.classList.add('side'); }
-    else if (!c.kind && !clash(lb)) { boxes.push(lb); el.classList.add('side', 'sl'); }
-    else el.querySelector('.lbl').classList.add('hide');
+    el.querySelector('.lbl').classList.add('hide'); // no text labels on the map: names show on hover (and in the side panel)
     if (!c.kind) { el.style.setProperty('--up', Math.round(c.y - hy) + 'px'); el.style.setProperty('--hr', Math.round(hr + 3) + 'px'); if (el.classList.contains('side') && !el.classList.contains('sl')) el.style.setProperty('--hr', Math.round(hx - c.x + hr + 3) + 'px'); }
     wrap.addEventListener('mousedown', e => e.stopPropagation());
     wrap.addEventListener('touchstart', e => e.stopPropagation(), {passive: true});
@@ -802,9 +797,7 @@ map.on('mousemove', e => {
   if (!h) { hideTip(); map.getCanvas().style.cursor = ''; return; }
   if (h.kind === 'stad') { const n = h.p.trips.length; showTip(e.originalEvent.clientX, e.originalEvent.clientY, `${esc(h.p.n)} · ${n} trip${n === 1 ? '' : 's'}`); map.getCanvas().style.cursor = 'pointer'; return; }
   if (h.kind === 'country') {
-    const n = CC[h.k] || 0;
-    if (!n) { hideTip(); map.getCanvas().style.cursor = ''; return; }
-    showTip(e.originalEvent.clientX, e.originalEvent.clientY, `${esc(h.n)} · ${n} trip${n === 1 ? '' : 's'}`);
+    hideTip(); map.getCanvas().style.cursor = 'pointer'; return; // no hover label for countries
   } else showTip(e.originalEvent.clientX, e.originalEvent.clientY, routeLabel(h.r));
   map.getCanvas().style.cursor = 'pointer';
 });
@@ -1077,7 +1070,6 @@ function openSettings() {
 ${tog('arcs', 'Flight paths', '3D arcs between airports')}
 ${tog('ground', 'Train and drive lines', 'Straight lines, dashed for train')}
 ${tog('shade', 'Country shading', 'Darker the more trips there')}
-${tog('labels', 'Place names', 'Shown once zoomed in to a country')}
 <h4>Display filters</h4>
 <p class="hint" id="fcount"></p>
 <div class="set"><div><span>Date range</span></div><select class="inp fsel" id="f-range" style="width:auto;max-width:58%">${ranges.map(o => `<option value="${o[0]}" ${f.range === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
