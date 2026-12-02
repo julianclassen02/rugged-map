@@ -209,14 +209,14 @@ body.picking #map canvas{cursor:crosshair!important}
 <aside id="panel" class="float" aria-hidden="true"><div class="grab"></div><header><div style="flex:1"><h2 id="ptitle"></h2><p id="psub"></p></div><button class="x" type="button" id="pclose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body" id="pbody"></div><div class="foot" id="pfoot" hidden></div></aside>
 <div id="tip"></div>
 
-<script src="venues.js" charset="utf-8"></script>
-<script src="stadiums.js" charset="utf-8"></script>
+<script src="venues.js?v=1.3.2" charset="utf-8"></script>
+<script src="stadiums.js?v=1.3.2" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.3.1';
+const APP_V = '1.3.2';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -452,7 +452,7 @@ map.on('load', async () => {
     gaz();
   } catch (e) {
     console.error(e);
-    ld('The map data could not load. Check your connection and reload.', 100);
+    ld('The map could not load (' + (e && e.message ? e.message : e) + '). Reload the page; if it keeps happening, tell Claude this message.', 100);
   }
 });
 
@@ -603,7 +603,7 @@ let PINS = [];
 const pinPx = n => 22 + Math.min(8, Math.log2(n) * 3); // pin height in screen pixels (before tilt)
 function pinLayers() {
   const op = pinVis();
-  if (op < 0.02 || !PINS.length) return [];
+  if (op < 0.02 || !PINS.length || !RM_STADIUM.pin) return [];
   const mpp = 40075016.686 / (512 * 2 ** map.getZoom());
   return [new RMLib.SimpleMeshLayer({
     id: 'pins', data: PINS, mesh: RM_STADIUM.pin().mesh, pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 70],
@@ -681,7 +681,7 @@ function drawPins() {
   const showLbl = S.set.labels;
   STADS = []; PINS = [];
   cl.forEach(c => { c.kind = stadMode && c.members.length === 1 ? placeKind(c.lead) : null; if (c.kind) STADS.push({place: c.lead, kind: c.kind}); else PINS.push(c); });
-  const PH = RM_STADIUM.pin().head, sp = Math.sin(map.getPitch() * R);
+  const PH = (RM_STADIUM.pin && RM_STADIUM.pin().head) || {x: 0.35, z: 0.85, r: 0.26}, sp = Math.sin(map.getPitch() * R);
   const boxes = cl.map(c => {
     c.n = c.members.reduce((s, p) => s + p.trips.length, 0);
     if (c.kind) { c.d = 14; return [c.x - px / 2, c.y - px * 0.45, c.x + px / 2, c.y + px * 0.4]; }
