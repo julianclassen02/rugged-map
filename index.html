@@ -216,7 +216,7 @@ body.picking #map canvas{cursor:crosshair!important}
 <script>
 {
 'use strict';
-const APP_V = '1.3';
+const APP_V = '1.3.1';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -600,7 +600,7 @@ function stadLayers() {
   });
 }
 let PINS = [];
-const pinPx = n => 30 + Math.min(16, Math.log2(n) * 5);
+const pinPx = n => 22 + Math.min(8, Math.log2(n) * 3); // pin height in screen pixels (before tilt)
 function pinLayers() {
   const op = pinVis();
   if (op < 0.02 || !PINS.length) return [];
@@ -608,7 +608,7 @@ function pinLayers() {
   return [new RMLib.SimpleMeshLayer({
     id: 'pins', data: PINS, mesh: RM_STADIUM.pin().mesh, pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 70],
     opacity: op, material: MAT, sizeScale: mpp, getPosition: c => [c.lead.lng, c.lead.lat], getColor: [255, 255, 255], getOrientation: [0, 0, 0],
-    getScale: c => { const k = Math.cos(c.lead.lat * R) * pinPx(c.n); return [k, k, k * 1.7]; }
+    getScale: c => { const k = Math.cos(c.lead.lat * R) * pinPx(c.n); return [k, k, k]; }
   })];
 }
 function pushLayers() { overlay.setProps({layers: routeLayers().concat(pinLayers(), stadLayers())}); }
@@ -681,12 +681,12 @@ function drawPins() {
   const showLbl = S.set.labels;
   STADS = []; PINS = [];
   cl.forEach(c => { c.kind = stadMode && c.members.length === 1 ? placeKind(c.lead) : null; if (c.kind) STADS.push({place: c.lead, kind: c.kind}); else PINS.push(c); });
-  const tilt = Math.min(1.1, Math.sin(map.getPitch() * R) * 1.5 + 0.15);
+  const PH = RM_STADIUM.pin().head, sp = Math.sin(map.getPitch() * R);
   const boxes = cl.map(c => {
     c.n = c.members.reduce((s, p) => s + p.trips.length, 0);
     if (c.kind) { c.d = 14; return [c.x - px / 2, c.y - px * 0.45, c.x + px / 2, c.y + px * 0.4]; }
-    const h = pinPx(c.n); c.d = 14; c.h = h * tilt;
-    return [c.x - h * 0.27, c.y - c.h, c.x + h * 0.27, c.y + 3]; });
+    const h = pinPx(c.n); c.d = 14; c.hx = c.x + h * PH.x; c.hy = c.y - h * PH.z * sp; c.hr = h * PH.r; c.h = c.y - c.hy + c.hr;
+    return [Math.min(c.x, c.hx - c.hr), c.hy - c.hr, c.hx + c.hr, c.y + 3]; });
   for (const c of cl) {
     const n = c.n, d = c.d;
     const wrap = document.createElement('div');
@@ -698,22 +698,22 @@ function drawPins() {
     wrap.appendChild(el);
     const name = c.members.length > 1 ? clusterName(c.members) : c.lead.n;
     el.innerHTML = `<span class="dot"></span><span class="lbl">${esc(name)}${n > 1 ? ` <small>${n}</small>` : ''}</span>`;
-    const o = c.kind ? Math.round(px * 0.42) : 6;
+    const o = c.kind ? Math.round(px * 0.42) : 5;
     el.classList.add('stad'); el.style.setProperty('--o', o + 'px');
     el.setAttribute('aria-label', name + ', ' + n + (n === 1 ? ' trip' : ' trips'));
     // label collision against every dot and the labels already placed
     const w = (name.length + (n > 1 ? 3 : 0)) * 7 + 14;
-    const own = c.kind ? [c.x - px / 2, c.y - px * 0.45] : [c.x - pinPx(c.n) * 0.3, c.y - c.h];
+    const own = c.kind ? [c.x - px / 2, c.y - px * 0.45] : [Math.min(c.x, c.hx - c.hr), c.hy - c.hr];
     const clash = bx => bx[0] < 4 || bx[2] > innerWidth - 4 || boxes.some(b => !(b[0] === own[0] && b[1] === own[1]) && !(bx[2] < b[0] || bx[0] > b[2] || bx[3] < b[1] || bx[1] > b[3]));
     const sb = [c.x - w / 2, c.y + o - 2, c.x + w / 2, c.y + o + 18];
-    const hy = c.y - (c.h || 0) * 0.78, hr = pinPx(c.n) * 0.3; // pin head centre and half width
-    const rb = [c.x + hr + 3, hy - 10, c.x + hr + 3 + w, hy + 10], lb = [c.x - hr - 3 - w, hy - 10, c.x - hr - 3, hy + 10];
+    const hy = c.hy || c.y, hx = c.hx || c.x, hr = c.hr || 0; // pin head centre and radius on screen
+    const rb = [hx + hr + 3, hy - 10, hx + hr + 3 + w, hy + 10], lb = [c.x - hr - 3 - w, hy - 10, c.x - hr - 3, hy + 10];
     if (!c.kind && !showLbl) el.querySelector('.lbl').classList.add('hide');
     else if (!clash(sb)) boxes.push(sb);
     else if (!c.kind && !clash(rb)) { boxes.push(rb); el.classList.add('side'); }
     else if (!c.kind && !clash(lb)) { boxes.push(lb); el.classList.add('side', 'sl'); }
     else el.querySelector('.lbl').classList.add('hide');
-    if (!c.kind) { el.style.setProperty('--up', Math.round((c.h || 0) * 0.78) + 'px'); el.style.setProperty('--hr', Math.round(hr + 3) + 'px'); }
+    if (!c.kind) { el.style.setProperty('--up', Math.round(c.y - hy) + 'px'); el.style.setProperty('--hr', Math.round(hr + 3) + 'px'); if (el.classList.contains('side') && !el.classList.contains('sl')) el.style.setProperty('--hr', Math.round(hx - c.x + hr + 3) + 'px'); }
     wrap.addEventListener('mousedown', e => e.stopPropagation());
     wrap.addEventListener('touchstart', e => e.stopPropagation(), {passive: true});
     el.addEventListener('click', e => { e.stopPropagation(); clusterClick(c); });

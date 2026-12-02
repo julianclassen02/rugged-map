@@ -352,29 +352,38 @@
     return {mesh: m.out(), span: 120, bearing: 0};
   }
 
-  // ---------- map pin: red ball head on a dark needle, height 1, tip at the origin ----------
+  // ---------- map pin, after the 📍 emoji: glossy red ball on a thin silver needle, leaning right. Tip at the origin. ----------
+  const PIN_LEAN = 22 * Math.PI / 180, PIN_HEAD = 0.9, PIN_R = 0.26;
   function buildPin() {
     const P = [], C = [], N = [];
-    const v = (p, n, c) => { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); C.push(c[0], c[1], c[2]); };
-    const head = hex('#E4572E'), needle = hex('#2A3640'), hi = hex('#F08A68');
-    // needle: cone from the tip (0,0,0) up into the head
-    const k = 12, r0 = 0.065, z1 = 0.66;
+    const cl = Math.cos(PIN_LEAN), sl = Math.sin(PIN_LEAN);
+    const rot = p => [p[0] * cl + p[2] * sl, p[1], -p[0] * sl + p[2] * cl]; // lean towards +x (east, screen right)
+    const v = (p, n, c) => { p = rot(p); n = rot(n); P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); C.push(c[0], c[1], c[2]); };
+    const red = hex('#E2302B'), dark = hex('#9E1712'), silver = hex('#AEB5BB'), steel = hex('#4F575E');
+    // needle: thin metal cone from the tip into the ball
+    const k = 10, r0 = 0.05, z1 = PIN_HEAD;
     for (let i = 0; i < k; i++) {
-      const a0 = i / k * 2 * Math.PI, a1 = (i + 1) / k * 2 * Math.PI, sl = r0 / z1;
-      const n0 = [Math.cos(a0), Math.sin(a0), sl], n1 = [Math.cos(a1), Math.sin(a1), sl];
-      v([0, 0, 0], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), sl], needle);
-      v([r0 * Math.cos(a0), r0 * Math.sin(a0), z1], n0, needle);
-      v([r0 * Math.cos(a1), r0 * Math.sin(a1), z1], n1, needle);
+      const a0 = i / k * 2 * Math.PI, a1 = (i + 1) / k * 2 * Math.PI, sp = r0 / z1;
+      const mc = a => { const f = 0.5 + 0.5 * Math.cos(a - 2.4); return steel.map((x, i) => x + (silver[i] - x) * f); };
+      v([0, 0, 0], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), sp], mc((a0 + a1) / 2));
+      v([r0 * Math.cos(a0), r0 * Math.sin(a0), z1], [Math.cos(a0), Math.sin(a0), sp], mc(a0));
+      v([r0 * Math.cos(a1), r0 * Math.sin(a1), z1], [Math.cos(a1), Math.sin(a1), sp], mc(a1));
     }
-    // head: smooth sphere, lighter towards the top
-    const R = 0.27, cz = 1 - R, lat = 12, lon = 20;
+    // ball: deep red underneath, bright red body, white gloss spot upper left as seen from the usual camera (looking north, tilted)
+    const R = PIN_R, cz = PIN_HEAD, lat = 14, lon = 24;
+    const L = (() => { const l = [-0.55, -0.55, 0.65], m = Math.hypot(...l); return l.map(x => x / m); })();
     const pt = (i, j) => { const th = i / lat * Math.PI, ph = j / lon * 2 * Math.PI; const n = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)]; return {p: [n[0] * R, n[1] * R, cz + n[2] * R], n}; };
-    const col = n => { const f = Math.max(0, n[2]) ** 3 * 0.55; return head.map((x, i) => x + (hi[i] - x) * f); };
+    const col = n => {
+      const d = (n[2] + 1) / 2, base = dark.map((x, i) => x + (red[i] - x) * Math.min(1, d * 1.6));
+      const g = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) ** 18;
+      return base.map(x => x + (1 - x) * g * 0.95);
+    };
     for (let i = 0; i < lat; i++) for (let j = 0; j < lon; j++) {
       const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
       [[a, b, c], [a, c, d]].forEach(t => t.forEach(q => v(q.p, q.n, col(q.n))));
     }
-    return {mesh: {attributes: {positions: {value: new Float32Array(P), size: 3}, colors: {value: new Float32Array(C), size: 3}, normals: {value: new Float32Array(N), size: 3}}}};
+    return {mesh: {attributes: {positions: {value: new Float32Array(P), size: 3}, colors: {value: new Float32Array(C), size: 3}, normals: {value: new Float32Array(N), size: 3}}},
+      head: {x: PIN_HEAD * sl, z: PIN_HEAD * cl, r: PIN_R}};
   }
 
   const nk = k => String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').toLowerCase().trim();
