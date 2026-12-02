@@ -9,6 +9,12 @@ No build step. Files: `index.html`, `venues.js`, `stadiums.js`, `sw.js`, `manife
 GitHub Pages, like Kitchen Table and Gym: repo `rugged-map`, Settings > Pages > Deploy from branch > main / root.
 On iPhone: open the Pages address in Safari > Share > Add to Home Screen.
 
+## Zoom levels (v1.2)
+- World: shaded countries only. No pins, labels or paths.
+- Europe (continent): pins, labels, flight arcs, train and drive lines.
+- Country or city (UK, London, or click any country): 3D stadium icons, train and drive lines, no flight arcs.
+- Clicking a country on the map flies to a view of its mainland.
+
 ## Stadium icons (v1.1)
 
 From about UK-level zoom, each venue you've been to shows as a small 3D stadium at a fixed screen size, with its name underneath. The map is a globe at World and Europe and turns flat as you zoom in past that, which the 3D models need.
@@ -23,7 +29,7 @@ From about UK-level zoom, each venue you've been to shows as a small 3D stadium 
 - Presets: World (globe), Europe, UK, London. Drag, pinch or scroll to move freely; zoom stops at city level.
 - `+` adds a trip: fixture, competition, broadcaster, venue (built-in stadium list, any city, or tap the map), dates from 1 Nov 2024, and travel (flight with airports, or train/drive from home or a city).
 - Tap a pin, arc, line or shaded country for its trips; Edit from there. The card top left opens All trips with search.
-- Settings (gear): flight paths, train and drive lines, shading, place names, year filter, home and usual airport, sync passcode, CSV import and export.
+- Settings (gear): flight paths, train and drive lines, shading, place names, display filters (date range, season, competition, broadcaster, transport, country), home and usual airport, sync passcode, CSV import and export.
 
 ## Sync
 

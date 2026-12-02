@@ -44,6 +44,15 @@ button{cursor:pointer}
 #brand span{font-size:13px;color:var(--ink2);white-space:nowrap}
 
 /* presets */
+#map.lvl-world .maplibregl-marker{display:none}
+.fcustom[hidden]{display:none}
+.fcustom{margin:6px 0 4px}
+.fcustom label{font-size:12.5px;font-weight:600;color:var(--ink2);display:block;margin-bottom:4px}
+.coderow{display:flex;gap:8px;align-items:stretch}
+.coderow input{flex:1;min-width:0;width:auto}
+.syncbtn{flex:none;min-width:104px;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap}
+.btn:disabled{opacity:.45}
+#brand.filt #stats::after{content:' · filtered';color:var(--red2)}
 #presets{top:calc(16px + var(--sat));left:50%;transform:translateX(-50%);display:flex;padding:4px;gap:2px}
 #presets button{border:0;background:none;padding:8px 16px;border-radius:10px;font-weight:600;font-size:14px;color:var(--ink2);min-height:38px;white-space:nowrap}
 #presets button[aria-pressed=true]{background:var(--ink);color:#fff}
@@ -205,7 +214,7 @@ body.picking #map canvas{cursor:crosshair!important}
 <script>
 {
 'use strict';
-const APP_V = '1.1';
+const APP_V = '1.2';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -224,7 +233,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow = () => innerWidth <= 640;
 
 // ---------- state ----------
-const DEF_SET = {arcs: true, ground: true, shade: true, labels: true, year: 'all', home: {n: 'Oxford', lat: 51.752, lng: -1.2577}, airport: 'LHR'};
+const DEF_SET = {arcs: true, ground: true, shade: true, labels: true, f: {range: 'all', from: '', to: '', comp: '', bc: '', mode: '', cc: ''}, home: {n: 'Oxford', lat: 51.752, lng: -1.2577}, airport: 'LHR'};
 const S = {trips: {}, dirty: [], since: null, set: Object.assign({}, DEF_SET), code: lsGet('rm-code') || '', preset: 'europe'};
 try {
   const d = JSON.parse(lsGet('rm-data') || '{}');
@@ -233,11 +242,39 @@ try {
   if (d.since) S.since = d.since;
   const st = JSON.parse(lsGet('rm-set') || '{}');
   Object.assign(S.set, st);
+  S.set.f = Object.assign({}, DEF_SET.f, st.f);
+  if (st.year && st.year !== 'all' && !st.f) S.set.f.range = 'y:' + st.year; // from v1.1 'show trips from'
+  delete S.set.year;
 } catch (e) {}
 const save = () => { lsSet('rm-data', JSON.stringify({trips: S.trips, dirty: S.dirty, since: S.since})); };
 const saveSet = () => lsSet('rm-set', JSON.stringify(S.set));
+// ---------- display filters ----------
+const isoD = d => d.toISOString().slice(0, 10);
+function rangeOf(f) { // [from, to] as YYYY-MM-DD strings, or null for everything
+  const r = f.range, now = new Date(), y = now.getUTCFullYear();
+  const back = (m, d) => { const x = new Date(now); if (m) x.setUTCMonth(x.getUTCMonth() - m); if (d) x.setUTCDate(x.getUTCDate() - d); return isoD(x); };
+  if (r === '30d') return [back(0, 30), '9999-12-31'];
+  if (r === '3m') return [back(3, 0), '9999-12-31'];
+  if (r === '6m') return [back(6, 0), '9999-12-31'];
+  if (r === '12m') return [back(12, 0), '9999-12-31'];
+  if (r === 'ytd') return [y + '-01-01', y + '-12-31'];
+  if (r[0] === 'y') return [r.slice(2) + '-01-01', r.slice(2) + '-12-31'];
+  if (r[0] === 's') { const a = +r.slice(2); return [a + '-07-01', (a + 1) + '-06-30']; }
+  if (r === 'custom') return [f.from || '0000-01-01', f.to || '9999-12-31'];
+  return null;
+}
+const filtersActive = () => { const f = S.set.f; return f.range !== 'all' || !!(f.comp || f.bc || f.mode || f.cc); };
+function passes(t) {
+  const f = S.set.f, r = rangeOf(f);
+  if (r && !((t.end || t.start) >= r[0] && t.start <= r[1])) return false;
+  if (f.comp && t.comp !== f.comp) return false;
+  if (f.bc && t.bc !== f.bc) return false;
+  if (f.mode && t.mode !== f.mode) return false;
+  if (f.cc && t.cc !== f.cc) return false;
+  return true;
+}
 const live = () => Object.values(S.trips).filter(t => !t.deleted && t.venue);
-const shown = () => live().filter(t => S.set.year === 'all' || (t.start || '').slice(0, 4) === S.set.year);
+const shown = () => live().filter(passes);
 
 // ---------- geo helpers ----------
 const R = Math.PI / 180;
@@ -406,7 +443,7 @@ map.on('load', async () => {
       ['urban', 'lakes', 'rivers'].forEach(n => fetch('data/' + n + '.json').then(r => r.json()).then(t => map.getSource(n).setData(RMLib.feature(t, t.objects[n]))).catch(() => {}));
     };
     map.on('zoomend', lazy);
-    go(narrow() ? 'uk' : 'europe', true);
+    go('europe', true);
     lazy();
     ld('Ready', 100);
     setTimeout(() => $('#loading').classList.add('done'), 150);
@@ -425,10 +462,8 @@ let CC = {}; // k -> count
 function recountries() {
   if (!map.getSource('countries')) return;
   const next = {};
-  for (const t of shown()) {
-    if (!t.cc && COUNTRIES) { const c = countryAt(t.venue.lat, t.venue.lng); if (c) { t.cc = c.k; t.cn = c.n; } }
-    if (t.cc) next[t.cc] = (next[t.cc] || 0) + 1;
-  }
+  for (const t of live()) if (!t.cc && COUNTRIES) { const c = countryAt(t.venue.lat, t.venue.lng); if (c) { t.cc = c.k; t.cn = c.n; } }
+  for (const t of shown()) if (t.cc) next[t.cc] = (next[t.cc] || 0) + 1;
   for (const k of Object.keys(CC)) if (!next[k]) map.setFeatureState({source: 'countries', id: k}, {n: 0});
   for (const k of Object.keys(next)) map.setFeatureState({source: 'countries', id: k}, {n: next[k]});
   CC = next;
@@ -449,6 +484,10 @@ function pad() {
   return p;
 }
 const PHONE_B = {europe: [[-9, 37], [19, 58]], uk: [[-6.3, 50.1], [1.8, 58.6]], london: [[-0.48, 51.4], [0.05, 51.66]]};
+function worldZoom() { // zoom of the World preset in this window (panel closed)
+  const w = innerWidth - 80, h = innerHeight - (narrow() ? 76 : 80) - (narrow() ? 90 : 60);
+  return Math.log2(Math.max(200, Math.min(w, h)) * 0.92 * Math.PI / 512);
+}
 function go(name, instant) {
   S.preset = name;
   document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === name));
@@ -456,17 +495,57 @@ function go(name, instant) {
   let cam;
   const p = pad();
   if (name === 'world') {
-    const w = innerWidth - p.left - p.right, h = innerHeight - p.top - p.bottom;
-    const z = Math.log2(Math.max(200, Math.min(w, h)) * 0.92 * Math.PI / 512);
-    cam = {center: [12, 30], zoom: z, bearing: 0, pitch: 0};
+    cam = {center: [12, 30], zoom: worldZoom(), bearing: 0, pitch: 0};
   } else {
     const c = map.cameraForBounds(narrow() ? PHONE_B[name] : P.b, {padding: p});
-    cam = {center: c.center, zoom: Math.min(c.zoom, 9.6), bearing: 0, pitch: P.pitch};
+    cam = {center: c.center, zoom: Math.min(Math.max(c.zoom, name === 'europe' ? 0 : STAD_Z + 0.15), 9.6), bearing: 0, pitch: P.pitch};
   }
   if (instant || reduce) map.jumpTo(cam); else map.flyTo(Object.assign(cam, {duration: 1900, curve: 1.5, essential: true}));
 }
 document.querySelectorAll('#presets button').forEach(b => b.addEventListener('click', () => go(b.dataset.p)));
 map.on('dragstart', e => { if (e.originalEvent) document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', 'false')); });
+
+// ---------- zoom levels ----------
+// world: shading only. continent: pins, labels, flight arcs, ground lines. local (country / city): stadiums, ground lines, no arcs.
+const lvWorld = () => worldZoom() + 0.4; // anything near or below the World preset's zoom counts as the world view
+const level = () => { const z = map.getZoom(); return z < lvWorld() ? 'world' : z < STAD_Z ? 'continent' : 'local'; };
+const ramp = (z, a, b) => Math.max(0, Math.min(1, (z - a) / (b - a)));
+const routeVis = () => { const z = map.getZoom(), w = lvWorld(); return Math.min(ramp(z, w - 0.1, w + 0.2), 1 - ramp(z, 4.2, STAD_Z)); }; // flight arcs fade in leaving world view, out entering country view
+let lvlNow = '', shadowOp = -1;
+function applyLevel() {
+  const lv = level(), z = map.getZoom();
+  if (lv !== lvlNow) {
+    lvlNow = lv;
+    $('#map').classList.toggle('lvl-world', lv === 'world');
+    ['ground-casing', 'ground-drive', 'ground-train'].forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', lv === 'world' ? 'none' : 'visible'));
+  }
+  const op = Math.round(routeVis() * 20) / 20;
+  if (op !== shadowOp && map.getLayer('fshadow')) { shadowOp = op; map.setPaintProperty('fshadow', 'line-opacity', 0.15 * op); }
+}
+
+// click a country: fly to a view of that country (main landmass, not far-flung territories)
+function countryView(c) {
+  const area = p => { let b = [180, 90, -180, -90]; p[0].forEach(q => { b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; }); return {b, a: (b[2] - b[0]) * (b[3] - b[1])}; };
+  const ps = c.polys.map(area), top = Math.max(...ps.map(x => x.a));
+  const b = [180, 90, -180, -90];
+  ps.filter(x => x.a >= top * 0.25).forEach(x => { b[0] = Math.min(b[0], x.b[0]); b[1] = Math.min(b[1], x.b[1]); b[2] = Math.max(b[2], x.b[2]); b[3] = Math.max(b[3], x.b[3]); });
+  const fit = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], {padding: pad()});
+  let center = fit.center, zoom = fit.zoom;
+  if (zoom < STAD_Z + 0.15) { // very large country: stay on the places visited there, or the middle of it
+    const here = places().filter(p => p.trips[0].cc === c.k);
+    if (here.length) center = [here.reduce((s, p) => s + p.lng, 0) / here.length, here.reduce((s, p) => s + p.lat, 0) / here.length];
+  }
+  return {center, zoom: Math.min(Math.max(zoom, STAD_Z + 0.15), 8), bearing: 0, pitch: 25};
+}
+function zoomCountry(k, name) {
+  if (CC[k]) openCountry(k, name); // panel first so the camera leaves room for it
+  const c = COUNTRIES && COUNTRIES.find(x => x.k === k);
+  if (!c) return;
+  const cam = countryView(c), ctr = map.getCenter(), here = countryAt(ctr.lat, ctr.lng);
+  if (level() === 'local' && map.getZoom() >= cam.zoom - 0.4 && here && here.k === k) return; // already in this country, zoomed in
+  document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  if (reduce) map.jumpTo(cam); else map.flyTo(Object.assign(cam, {duration: 1900, curve: 1.5, essential: true}));
+}
 
 // ---------- deck + ground layers ----------
 function routes() {
@@ -485,7 +564,7 @@ function routes() {
 let ROUTES = {fl: [], gr: []}, ROUTE_LAYERS = [];
 
 // ---------- stadium icons ----------
-const STAD_Z = 5, MAT = {ambient: 0.55, diffuse: 0.55, shininess: 24, specularColor: [50, 50, 50]};
+const STAD_Z = 4.65, MAT = {ambient: 0.55, diffuse: 0.55, shininess: 24, specularColor: [50, 50, 50]};
 let STADS = [];
 const iconPx = () => Math.max(50, Math.min(116, 50 + (map.getZoom() - 5) * 14));
 function placeKind(p) {
@@ -504,8 +583,8 @@ function placeKind(p) {
 }
 function stadLayers() {
   const z = map.getZoom();
-  if (z < 4.85 || !STADS.length) return [];
-  const op = Math.min(1, (z - 4.85) / 0.4), base = iconPx() * 40075016.686 / (512 * 2 ** z);
+  if (z < STAD_Z || !STADS.length) return [];
+  const op = Math.min(1, (z - STAD_Z) / 0.12), base = iconPx() * 40075016.686 / (512 * 2 ** z);
   const groups = {};
   STADS.forEach(s => (groups[s.kind] = groups[s.kind] || []).push(s));
   return Object.entries(groups).map(([k, arr]) => {
@@ -517,37 +596,41 @@ function stadLayers() {
     });
   });
 }
-function pushLayers() { overlay.setProps({layers: ROUTE_LAYERS.concat(stadLayers())}); }
+function pushLayers() { overlay.setProps({layers: routeLayers().concat(stadLayers())}); }
 let zoomRaf = 0;
-map.on('zoom', () => { if (!STADS.length || zoomRaf) return; zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; pushLayers(); }); });
-const arcFade = () => { const z = map.getZoom(); return z < 6.5 ? 1 : z > 8.5 ? 0.35 : 1 - (z - 6.5) * 0.325; };
-map.on('zoomend', () => { if (Math.abs((drawRoutes.z || 1) - arcFade()) > 0.05) drawRoutes(); });
-function drawRoutes() {
-  ROUTES = routes();
-  const L = [];
-  if (S.set.arcs && ROUTES.fl.length) {
-    ROUTES.fl.forEach(r => {
-      if (r.path) return;
-      const km = dist(r.a, r.b), h = Math.min(900, Math.max(25, km * 0.2)) * 1000, n = Math.max(24, Math.min(96, Math.round(km / 25)));
-      const pts = gc(r.a, r.b, n);
-      r.path = pts.map((p, i) => [p[0], p[1], Math.sin(Math.PI * i / n) * h]);
-      r.ground = pts;
-      r.cols = pts.map((p, i) => { const f = i / n; return [Math.round(30 + (228 - 30) * f), Math.round(42 + (87 - 42) * f), Math.round(51 + (46 - 51) * f), 255]; });
-    });
+map.on('zoom', () => { if (zoomRaf) return; zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; applyLevel(); if (STADS.length || ROUTES.fl.length) pushLayers(); }); });
+map.on('zoomend', applyLevel);
+const arcFade = () => { const z = map.getZoom(); return (z < 6.5 ? 1 : z > 8.5 ? 0.35 : 1 - (z - 6.5) * 0.325) * routeVis(); };
+function routeLayers() { // flight arcs and airport dots; hidden in world and country/city views
+  const L = [], v = arcFade();
+  if (!S.set.arcs || !ROUTES.fl.length || v < 0.02) return L;
+  {
     L.push(new RMLib.PathLayer({
-      id: 'flights', data: ROUTES.fl, pickable: true, opacity: arcFade(), getPath: d => d.path, getColor: d => d.cols,
+      id: 'flights', data: ROUTES.fl, pickable: v > 0.5, opacity: v, getPath: d => d.path, getColor: d => d.cols,
       getWidth: d => 2.2 + Math.log2(d.trips.length) * 1.2, widthUnits: 'pixels', widthMinPixels: 1.5, capRounded: true, jointRounded: true
     }));
-    const ends = {};
-    ROUTES.fl.forEach(r => { ends[r.a.code] = Object.assign({end: ends[r.a.code] ? ends[r.a.code].end : false}, r.a); ends[r.b.code] = Object.assign({end: true}, r.b); });
     L.push(new RMLib.ScatterplotLayer({
-      id: 'airports', data: Object.values(ends), getPosition: d => [d.lng, d.lat], getRadius: d => d.end ? 3.6 : 3.2, radiusUnits: 'pixels',
+      id: 'airports', data: ROUTES.ends, opacity: v, getPosition: d => [d.lng, d.lat], getRadius: d => d.end ? 3.6 : 3.2, radiusUnits: 'pixels',
       getFillColor: d => d.end ? [228, 87, 46] : [255, 255, 255], getLineColor: d => d.end ? [255, 255, 255] : [30, 42, 51], lineWidthUnits: 'pixels', getLineWidth: 1.6, stroked: true
     }));
   }
-  ROUTE_LAYERS = L;
+  return L;
+}
+function drawRoutes() {
+  ROUTES = routes();
+  ROUTES.fl.forEach(r => {
+    if (r.path) return;
+    const km = dist(r.a, r.b), h = Math.min(900, Math.max(25, km * 0.2)) * 1000, n = Math.max(24, Math.min(96, Math.round(km / 25)));
+    const pts = gc(r.a, r.b, n);
+    r.path = pts.map((p, i) => [p[0], p[1], Math.sin(Math.PI * i / n) * h]);
+    r.ground = pts;
+    r.cols = pts.map((p, i) => { const f = i / n; return [Math.round(30 + (228 - 30) * f), Math.round(42 + (87 - 42) * f), Math.round(51 + (46 - 51) * f), 255]; });
+  });
+  const ends = {};
+  ROUTES.fl.forEach(r => { ends[r.a.code] = Object.assign({end: ends[r.a.code] ? ends[r.a.code].end : false}, r.a); ends[r.b.code] = Object.assign({end: true}, r.b); });
+  ROUTES.ends = Object.values(ends);
   pushLayers();
-  drawRoutes.z = arcFade();
+  applyLevel();
   const fs = map.getSource('fshadow');
   if (fs) fs.setData({type: 'FeatureCollection', features: S.set.arcs ? ROUTES.fl.map(r => ({type: 'Feature', properties: {w: 1.5 + Math.log2(r.trips.length)}, geometry: {type: 'LineString', coordinates: r.ground}})) : []});
   const gsrc = map.getSource('ground');
@@ -630,7 +713,8 @@ function refresh() {
   PLACES = places();
   if (map.loaded() || map.getSource('countries')) { recountries(); drawRoutes(); drawPins(); }
   const L = shown(), cs = new Set(L.map(t => t.cc).filter(Boolean)), nn = L.reduce((s, t) => s + nights(t), 0);
-  $('#stats').textContent = L.length ? `${L.length} trip${L.length === 1 ? '' : 's'} · ${cs.size} countr${cs.size === 1 ? 'y' : 'ies'} · ${nn} night${nn === 1 ? '' : 's'}` : (S.set.year === 'all' ? 'No trips yet' : 'No trips in ' + S.set.year);
+  $('#stats').textContent = L.length ? `${L.length} trip${L.length === 1 ? '' : 's'} · ${cs.size} countr${cs.size === 1 ? 'y' : 'ies'} · ${nn} night${nn === 1 ? '' : 's'}` : (filtersActive() ? 'No trips match the filters' : 'No trips yet');
+  $('#brand').classList.toggle('filt', filtersActive() && !!L.length);
 }
 
 // ---------- hover + click ----------
@@ -638,12 +722,12 @@ const tip = $('#tip');
 function showTip(x, y, html) { tip.innerHTML = html; tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.classList.add('on'); }
 const hideTip = () => tip.classList.remove('on');
 function pickAt(pt) {
-  if (STADS.length && map.getZoom() >= 4.85) {
+  if (STADS.length && map.getZoom() >= STAD_Z) {
     const ids = [...new Set(STADS.map(s => 'stad-' + s.kind))];
     const so = overlay.pickObject({x: pt.x, y: pt.y, radius: 2, layerIds: ids});
     if (so && so.object) return {kind: 'stad', p: so.object.place};
   }
-  const o = overlay.pickObject({x: pt.x, y: pt.y, radius: 5, layerIds: ['flights']});
+  const o = S.set.arcs && arcFade() > 0.5 ? overlay.pickObject({x: pt.x, y: pt.y, radius: 5, layerIds: ['flights']}) : null;
   if (o && o.object) return {kind: 'flight', r: o.object};
   if (S.set.ground && map.getLayer('ground-drive')) {
     const f = map.queryRenderedFeatures([[pt.x - 5, pt.y - 5], [pt.x + 5, pt.y + 5]], {layers: ['ground-drive', 'ground-train']})[0];
@@ -677,7 +761,7 @@ map.on('click', e => {
   const h = pickAt(e.point);
   if (!h) return;
   if (h.kind === 'stad') openPlace([h.p]);
-  else if (h.kind === 'country') { if (CC[h.k]) openCountry(h.k, h.n); }
+  else if (h.kind === 'country') zoomCountry(h.k, h.n);
   else openRoute(h.r);
 });
 
@@ -924,29 +1008,53 @@ $('#add').addEventListener('click', () => openForm(null));
 // ---------- settings ----------
 function openSettings() {
   view = 'settings';
-  const years = [...new Set(live().map(t => t.start.slice(0, 4)))].sort().reverse();
+  const all = live(), f = S.set.f;
+  const years = [...new Set(all.map(t => t.start.slice(0, 4)))].sort().reverse();
+  const seasonOf = d => +d.slice(0, 4) - (+d.slice(5, 7) < 7 ? 1 : 0);
+  const sNow = seasonOf(isoD(new Date())), sFirst = all.length ? Math.min(...all.map(t => seasonOf(t.start))) : sNow;
+  const seasons = []; for (let a = sNow; a >= Math.min(sFirst, sNow); a--) seasons.push(a);
+  const ranges = [['all', 'All time'], ['30d', 'Last 30 days'], ['3m', 'Last 3 months'], ['6m', 'Last 6 months'], ['12m', 'Last 12 months'], ['ytd', 'This year']]
+    .concat(seasons.map(a => ['s:' + a, `Season ${a}/${String(a + 1).slice(2)}`]), years.map(y => ['y:' + y, y]), [['custom', 'Custom dates…']]);
+  const uniq = k => [...new Set(all.map(t => t[k]).filter(Boolean))].sort();
+  const ccs = [...new Map(all.filter(t => t.cc).map(t => [t.cc, t.cn || t.cc]))].sort((a, b) => a[1].localeCompare(b[1]));
+  const sel = (id, label, cur, opts, any) => `<div class="set"><div><span>${label}</span></div><select class="inp fsel" id="${id}" style="width:auto;max-width:58%">${[['', any]].concat(opts).map(o => `<option value="${esc(o[0])}" ${cur === o[0] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>`;
   const tog = (k, title, sub) => `<label class="set"><div><span>${title}</span>${sub ? `<small>${sub}</small>` : ''}</div><input class="tog" type="checkbox" data-k="${k}" ${S.set[k] ? 'checked' : ''}></label>`;
   openPanel('Settings', 'Rugged Map ' + APP_V, `
 ${tog('arcs', 'Flight paths', '3D arcs between airports')}
 ${tog('ground', 'Train and drive lines', 'Straight lines, dashed for train')}
 ${tog('shade', 'Country shading', 'Darker the more trips there')}
 ${tog('labels', 'Place names', 'Next to each pin')}
-<div class="set"><div><span>Show trips from</span></div><select class="inp" id="s-year" style="width:auto">${['all', ...years].map(y => `<option value="${y}" ${S.set.year === y ? 'selected' : ''}>${y === 'all' ? 'All years' : y}</option>`).join('')}</select></div>
+<h4>Display filters</h4>
+<p class="hint" id="fcount"></p>
+<div class="set"><div><span>Date range</span></div><select class="inp fsel" id="f-range" style="width:auto;max-width:58%">${ranges.map(o => `<option value="${o[0]}" ${f.range === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
+<div class="row2 fcustom" id="f-custom" ${f.range === 'custom' ? '' : 'hidden'}><div class="f"><label for="f-from">From</label><input class="inp" id="f-from" type="date" min="${MIN_DATE}" value="${esc(f.from)}"></div><div class="f"><label for="f-to">To</label><input class="inp" id="f-to" type="date" min="${MIN_DATE}" value="${esc(f.to)}"></div></div>
+${sel('f-comp', 'Competition', f.comp, uniq('comp').map(x => [x, x]), 'All competitions')}
+${sel('f-bc', 'Broadcaster', f.bc, uniq('bc').map(x => [x, x]), 'All broadcasters')}
+${sel('f-mode', 'Transport', f.mode, Object.entries(MODES), 'All transport')}
+${sel('f-cc', 'Country', f.cc, ccs, 'All countries')}
+<div style="margin-top:10px"><button class="btn" type="button" id="f-reset">Reset filters</button></div>
 <h4>Defaults for new trips</h4>
 <form onsubmit="return false" autocomplete="off">
 <div class="row2"><div class="f"><label for="s-home">Home</label><input id="s-home" value="${esc(S.set.home.n)}"><div class="sugg" id="ss-home"></div></div>
 <div class="f"><label for="s-air">Usual airport</label><input id="s-air" value="${esc(S.set.airport)}"><div class="sugg" id="ss-air"></div></div></div>
 </form>
 <h4>Sync between devices</h4>
-<form onsubmit="return false" autocomplete="off"><div class="f"><label for="s-code">Passcode</label><div style="display:flex;gap:8px"><input id="s-code" type="password" autocomplete="current-password" value="${esc(S.code)}" placeholder="At least 4 characters"><button class="btn" type="button" id="s-conn">${S.code ? 'Update' : 'Connect'}</button></div></div></form>
+<form onsubmit="return false" autocomplete="off"><div class="f"><label for="s-code">Passcode</label><div class="coderow"><input id="s-code" type="password" autocomplete="current-password" value="${esc(S.code)}" placeholder="At least 4 characters"><button class="btn syncbtn" type="button" id="s-conn">${S.code ? 'Sync now' : 'Connect'}</button></div></div></form>
 <div class="status" id="s-status"></div>
-<p class="hint">The first passcode you connect with becomes the one for your map. Use the same one on your phone and laptop.</p>
+<p class="hint">${S.code ? '<b>Sync now</b> saves the passcode above on this device, sends any trips that are only here to the cloud and pulls down trips added on your other devices. It already happens automatically, so you only need it after typing the passcode on a new device or to force a refresh. ' : ''}The first passcode you connect with becomes the one for your map. Use the same one on your phone and laptop.</p>
 <h4>Trips</h4>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="s-imp">Import CSV</button><button class="btn" type="button" id="s-exp">Export CSV</button><button class="btn" type="button" id="s-list">All trips</button></div>
 <div id="s-expout"></div>
 <p class="hint" style="margin-top:22px">Map data: Natural Earth and OurAirports (public domain). Built with MapLibre and deck.gl.</p>`);
   $('#pbody').querySelectorAll('.tog').forEach(t => t.addEventListener('change', () => { S.set[t.dataset.k] = t.checked; saveSet(); refresh(); }));
-  $('#s-year').addEventListener('change', e => { S.set.year = e.target.value; saveSet(); refresh(); $('#psub').textContent = 'Rugged Map ' + APP_V; });
+  const fcount = () => { const n = shown().length; $('#fcount').textContent = filtersActive() ? `Showing ${n} of ${all.length} trips on the map.` : `Showing all ${all.length} trip${all.length === 1 ? '' : 's'}.`; $('#f-reset').disabled = !filtersActive(); };
+  const fset = (k, v) => { S.set.f[k] = v; saveSet(); refresh(); fcount(); };
+  $('#f-range').addEventListener('change', e => { $('#f-custom').hidden = e.target.value !== 'custom'; fset('range', e.target.value); });
+  $('#f-from').addEventListener('change', e => fset('from', e.target.value));
+  $('#f-to').addEventListener('change', e => fset('to', e.target.value));
+  [['comp', 'f-comp'], ['bc', 'f-bc'], ['mode', 'f-mode'], ['cc', 'f-cc']].forEach(([k, id]) => $('#' + id).addEventListener('change', e => fset(k, e.target.value)));
+  $('#f-reset').addEventListener('click', () => { S.set.f = Object.assign({}, DEF_SET.f); saveSet(); refresh(); openSettings(); });
+  fcount();
   gaz().then(() => {
     setupSugg($('#s-home'), $('#ss-home'), ['city'], x => { S.set.home = {n: x.n, lat: x.lat, lng: x.lng}; $('#s-home').value = x.n; saveSet(); });
     setupSugg($('#s-air'), $('#ss-air'), ['air'], x => { S.set.airport = x.code; $('#s-air').value = x.code; saveSet(); });
@@ -1152,7 +1260,7 @@ syncNow();
 let rz = 0;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawPins, 120); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.RM = {S, go, refresh, openForm, openSettings, openList, map, overlay, drawRoutes};
+window.RM = {S, go, refresh, openForm, openSettings, openList, map, overlay, drawRoutes, level, zoomCountry, routeLayers, get STADS() { return STADS; }};
 }
 </script>
 </body>
