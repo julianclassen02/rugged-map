@@ -36,7 +36,7 @@ From about UK-level zoom, each venue you've been to shows as a small 3D stadium 
 - Presets: World (globe), Europe, UK, London. Drag, pinch or scroll to move freely; zoom stops at city level.
 - `+` adds a trip: fixture, competition, broadcaster, venue (built-in stadium list, any city, or tap the map), dates from 1 Nov 2024, and travel (flight with airports, or train/drive from home or a city).
 - Tap a pin, arc, line or shaded country for its trips; Edit from there. The card top left opens All trips with search.
-- Settings (gear): flight paths, train and drive lines, shading, place names, display filters (date range, season, competition, broadcaster, transport, country), home and usual airport, sync passcode, CSV import and export.
+- Settings (gear): flight paths, train and drive lines, shading, display filters (date range, season, competition, broadcaster, transport, country), home and usual airport, sync passcode, CSV import and export.
 
 ## Sync
 
