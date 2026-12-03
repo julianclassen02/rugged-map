@@ -124,6 +124,11 @@ button{cursor:pointer}
 #panel .foot{padding:12px 20px calc(12px + var(--sab));border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;background:#fff}
 .grab{display:none}
 
+/* holiday destinations */
+.dests{display:flex;flex-wrap:wrap;gap:6px}.dests:empty{display:none}
+.dchip{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border-radius:999px;padding:4px 5px 4px 12px;font-weight:600;font-size:14px}
+.dchip button{border:0;background:rgba(23,62,44,.12);border-radius:50%;width:24px;height:24px;line-height:1;font-size:15px;padding:0;display:grid;place-items:center}
+
 /* trip rows */
 .trip{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
 .trip:last-child{border-bottom:0}
@@ -228,14 +233,14 @@ body.picking #map canvas{cursor:crosshair!important}
 <div id="tip"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#6A737A"/><stop offset=".55" stop-color="#E4E8EB"/><stop offset="1" stop-color="#8D959B"/></linearGradient><radialGradient id="pb" cx=".36" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--pb1)"/><stop offset=".45" style="stop-color:var(--pb2)"/><stop offset="1" style="stop-color:var(--pb3)"/></radialGradient></defs></svg>
 
-<script src="venues.js?v=1.5.2" charset="utf-8"></script>
-<script src="stadiums.js?v=1.5.2" charset="utf-8"></script>
+<script src="venues.js?v=1.5.3" charset="utf-8"></script>
+<script src="stadiums.js?v=1.5.3" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.5.2';
+const APP_V = '1.5.3';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -273,7 +278,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow = () => innerWidth <= 640;
 
 // ---------- state ----------
-const DEF_SET = {arcs: true, ground: true, shade: true, f: {range: 'all', from: '', to: '', comp: '', bc: '', mode: '', cc: ''}, hf: {range: 'all', from: '', to: '', htype: '', who: '', mode: '', cc: ''}, home: {n: 'Oxford', lat: 51.752, lng: -1.2577}, airport: 'LHR'};
+const DEF_SET = {arcs: true, ground: true, shade: true, f: {range: 'all', from: '', to: '', comp: '', bc: '', mode: '', cc: ''}, hf: {range: 'all', from: '', to: '', mode: '', cc: ''}, home: {n: 'Oxford', lat: 51.752, lng: -1.2577}, airport: 'LHR'};
 const S = {trips: {}, dirty: [], since: null, set: Object.assign({}, DEF_SET), code: lsGet('rm-code') || '', preset: 'europe', mode: lsGet('rm-mode') === 'holiday' ? 'holiday' : 'work'};
 try {
   const d = JSON.parse(lsGet('rm-data') || '{}');
@@ -307,15 +312,20 @@ function rangeOf(f) { // [from, to] as YYYY-MM-DD strings, or null for everythin
 }
 const isHol = () => S.mode === 'holiday';
 const curF = () => (isHol() ? S.set.hf : S.set.f);
-const FKEYS = {work: ['comp', 'bc', 'mode', 'cc'], holiday: ['htype', 'who', 'mode', 'cc']};
+const FKEYS = {work: ['comp', 'bc', 'mode', 'cc'], holiday: ['mode', 'cc']};
 const filtersActive = () => { const f = curF(); return f.range !== 'all' || FKEYS[S.mode].some(k => f[k]); };
 function passes(t) {
   const f = curF(), r = rangeOf(f);
   if (r && !((t.end || t.start) >= r[0] && t.start <= r[1])) return false;
-  return FKEYS[S.mode].every(k => !f[k] || t[k] === f[k]);
+  return FKEYS[S.mode].every(k => !f[k] || (k === 'cc' ? tcs(t).includes(f.cc) : t[k] === f[k]));
 }
 const liveAll = () => Object.values(S.trips).filter(t => !t.deleted && t.venue);
 const live = () => liveAll().filter(t => (t.kind || 'work') === S.mode); // work trips and holidays never mix
+const destsOf = t => (t.dests && t.dests.length ? t.dests : [t.venue]);
+const tcs = t => (t.kind === 'holiday' && t.ccs && t.ccs.length ? t.ccs : (t.cc ? [t.cc] : []));
+const inCountry = (t, k) => tcs(t).includes(k);
+const cname = k => { const c = COUNTRIES && COUNTRIES.find(x => x.k === k); return c ? c.n : k; };
+function holC(t) { const ks = [], ns = []; destsOf(t).forEach(d => { const c = countryAt(d.lat, d.lng); if (c && !ks.includes(c.k)) { ks.push(c.k); ns.push(c.n); } }); return {ccs: ks, cns: ns}; }
 const noun = n => (isHol() ? (n === 1 ? 'holiday' : 'holidays') : (n === 1 ? 'trip' : 'trips'));
 const cnt = n => n + ' ' + noun(n);
 const minDate = () => (isHol() ? '2000-01-01' : MIN_DATE);
@@ -514,8 +524,11 @@ let CC = {}; // k -> count
 function recountries() {
   if (!map.getSource('countries')) return;
   const next = {};
-  for (const t of live()) if (!t.cc && COUNTRIES) { const c = countryAt(t.venue.lat, t.venue.lng); if (c) { t.cc = c.k; t.cn = c.n; } }
-  for (const t of shown()) if (t.cc) next[t.cc] = (next[t.cc] || 0) + 1;
+  for (const t of live()) if (COUNTRIES) {
+    if (!t.cc) { const c = countryAt(t.venue.lat, t.venue.lng); if (c) { t.cc = c.k; t.cn = c.n; } }
+    if (t.kind === 'holiday' && !t.ccs) Object.assign(t, holC(t));
+  }
+  for (const t of shown()) for (const k of tcs(t)) next[k] = (next[k] || 0) + 1;
   for (const k of Object.keys(CC)) if (!next[k]) map.setFeatureState({source: 'countries', id: k}, {n: 0});
   for (const k of Object.keys(next)) map.setFeatureState({source: 'countries', id: k}, {n: next[k]});
   CC = next;
@@ -592,7 +605,7 @@ function countryView(c) {
   const fit = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], {padding: pad()});
   let center = fit.center, zoom = fit.zoom;
   if (zoom < STAD_Z + 0.15) { // very large country: stay on the places visited there, or the middle of it
-    const here = places().filter(p => p.trips[0].cc === c.k);
+    const here = places().filter(p => (p.cc || p.trips[0].cc) === c.k);
     if (here.length) center = [here.reduce((s, p) => s + p.lng, 0) / here.length, here.reduce((s, p) => s + p.lat, 0) / here.length];
   }
   return {center, zoom: Math.min(Math.max(zoom, STAD_Z + 0.15), 8), bearing: 0, pitch: 25};
@@ -705,16 +718,22 @@ function drawRoutes() {
 // ---------- pins (HTML markers, clustered on screen) ----------
 let MARKERS = [];
 function places() {
-  const P = {};
+  const P = {}, hol = isHol(), lv = level();
+  const add = (k, o, t) => (P[k] = P[k] || Object.assign({trips: []}, o)).trips.push(t);
+  const key = a => a.lat.toFixed(3) + ',' + a.lng.toFixed(3);
   for (const t of shown()) {
-    const k = t.venue.lat.toFixed(3) + ',' + t.venue.lng.toFixed(3);
-    (P[k] = P[k] || {n: t.venue.n, lat: t.venue.lat, lng: t.venue.lng, trips: []}).trips.push(t);
+    if (hol && lv !== 'local') { // Europe view: one pin at the airport you flew to
+      const a = t.mode === 'flight' && t.to ? t.to : destsOf(t)[0];
+      add(key(a), {n: a.city || a.n, city: a.city || a.n, lat: a.lat, lng: a.lng}, t);
+    } else if (hol) { // country view or closer: a pin for every destination of the trip
+      for (const d of destsOf(t)) { const c = countryAt(d.lat, d.lng); add(key(d), {n: d.n, city: d.city || d.n, lat: d.lat, lng: d.lng, cc: c && c.k}, t); }
+    } else add(key(t.venue), {n: t.venue.n, lat: t.venue.lat, lng: t.venue.lng}, t);
   }
   return Object.values(P).sort((a, b) => b.trips.length - a.trips.length);
 }
 let PLACES = [];
 function clusterName(members) { // one city -> its name; places in different cities -> the places listed
-  const cities = [...new Set(members.map(p => p.trips[0].venue.city || p.n))];
+  const cities = [...new Set(members.map(p => p.city || p.trips[0].venue.city || p.n))];
   return cities.length === 1 ? cities[0] : clusterNames(members);
 }
 function clusterNames(members) { // "A, B + 2 more" for the hover text of a pin that stands for several places
@@ -752,6 +771,7 @@ function spreadStadiums(cl, px) {
 function drawPins() {
   MARKERS.forEach(m => m.remove());
   MARKERS = [];
+  PLACES = places();
   if (!PLACES.length) return;
   const cl = [], stadMode = !isHol() && map.getZoom() >= STAD_Z, px = iconPx(), nudge = stadMode && map.getZoom() >= NUDGE_Z, rad = nudge ? 0.5 : stadMode ? px * 0.85 : 24;
   for (const p of PLACES) {
@@ -801,6 +821,15 @@ function drawPins() {
   }
 }
 function clusterClick(c) {
+  if (isHol() && level() !== 'local') { // airport pin: open its holidays and fly in to all their destinations
+    openPlace(c.members);
+    const b = new maplibregl.LngLatBounds();
+    c.members.forEach(p => p.trips.forEach(t => destsOf(t).forEach(d => b.extend([d.lng, d.lat]))));
+    const same = b.getSouthWest().lng === b.getNorthEast().lng && b.getSouthWest().lat === b.getNorthEast().lat;
+    const pp = pad(), cam = map.cameraForBounds(b, {padding: {top: pp.top + 60, bottom: pp.bottom + 60, left: pp.left + 90, right: pp.right + 90}});
+    map.flyTo({center: cam.center, zoom: same ? 7 : Math.min(9.6, Math.max(cam.zoom, STAD_Z + 0.15)), bearing: 0, pitch: 25, duration: reduce ? 0 : 1600, essential: true});
+    return;
+  }
   if (c.members.length > 1 && map.getZoom() < 9.3) {
     const b = new maplibregl.LngLatBounds();
     c.members.forEach(p => b.extend([p.lng, p.lat]));
@@ -814,7 +843,7 @@ map.on('moveend', () => { clearTimeout(pinT); pinT = setTimeout(() => { drawPins
 function refresh() {
   PLACES = places();
   if (map.loaded() || map.getSource('countries')) { recountries(); drawRoutes(); drawPins(); }
-  const L = shown(), cs = new Set(L.map(t => t.cc).filter(Boolean)), nn = L.reduce((s, t) => s + nights(t), 0);
+  const L = shown(), cs = new Set(L.flatMap(tcs)), nn = L.reduce((s, t) => s + nights(t), 0);
   $('#stats').textContent = L.length ? `${cnt(L.length)} · ${cs.size} countr${cs.size === 1 ? 'y' : 'ies'} · ${nn} night${nn === 1 ? '' : 's'}` : (filtersActive() ? `No ${noun(2)} match the filters` : `No ${noun(2)} yet`);
   $('#brand').classList.toggle('filt', filtersActive() && !!L.length);
 }
@@ -894,11 +923,12 @@ function tripRow(t, opts) {
   const chips = `<span class="chip ${t.mode === 'flight' ? 'f' : ''}">${MODES[t.mode] || ''}${t.mode === 'flight' && t.from && t.to ? ' ' + esc(t.from.code) + '→' + esc(t.to.code) : ''}</span>`;
   const title = hol ? (t.title || t.venue.n) : (t.fixture || t.venue.n);
   const bits = [fmtRange(t), nightsTxt(t)];
-  const line2 = (hol ? [t.htype, t.who ? 'with ' + t.who : ''] : [t.comp, t.bc]).filter(Boolean).map(esc).join(' · ');
+  const line2 = (hol ? [] : [t.comp, t.bc]).filter(Boolean).map(esc).join(' · ');
   const dest = `${esc(t.venue.n)}${t.venue.city && t.venue.city !== t.venue.n ? ', ' + esc(t.venue.city) : ''}`;
-  const place = hol ? (title !== t.venue.n || (opts && opts.place) ? `<div class="meta">${dest}${t.cn && t.cn !== t.venue.n ? ' · ' + esc(t.cn) : ''}</div>` : '')
+  const cn = (t.cns && t.cns.length ? t.cns : [t.cn]).filter(Boolean).map(esc).join(', ');
+  const place = hol ? `<div class="meta">${destsOf(t).map(d => esc(d.n)).join(' → ')}${cn ? ' · ' + cn : ''}</div>`
     : (opts && opts.place ? `<div class="meta">${dest}</div>` : (t.fixture ? `<div class="meta">${esc(t.venue.n)}</div>` : ''));
-  const stay = hol && t.stay ? `<div class="meta">Stayed: ${esc(t.stay)}</div>` : '';
+  const stay = '';
   return `<div class="trip"><h3>${esc(title)}</h3><button class="ed" type="button" data-edit="${esc(t.id)}">Edit</button><div class="meta"><b>${bits.join(' · ')}</b></div>${place}${line2 ? `<div class="meta">${line2}</div>` : ''}${stay}<div class="meta" style="margin-top:4px">${chips}${t.notes ? `<span class="chip">Note</span>` : ''}</div>${t.notes ? `<div class="meta" style="grid-column:1/-1">${esc(t.notes)}</div>` : ''}</div>`;
 }
 const byDate = (a, b) => (b.start || '').localeCompare(a.start || '');
@@ -907,13 +937,13 @@ function openPlace(members) {
   const trips = members.flatMap(p => p.trips).sort(byDate);
   const n = trips.length, nn = trips.reduce((s, t) => s + nights(t), 0);
   const title = members.length > 1 ? clusterName(members) : members[0].n;
-  const sub = `${cnt(n)} · ${nn} night${nn === 1 ? '' : 's'}` + (members.length === 1 && trips[0].venue.city && trips[0].venue.city !== title ? ' · ' + trips[0].venue.city : '') + (trips[0].cn ? ' · ' + trips[0].cn : '');
+  const sub = `${cnt(n)} · ${nn} night${nn === 1 ? '' : 's'}` + (members.length === 1 && !isHol() && trips[0].venue.city && trips[0].venue.city !== title ? ' · ' + trips[0].venue.city : '') + (trips[0].cn ? ' · ' + trips[0].cn : '');
   view = 'place';
   openPanel(title, sub, trips.map(t => tripRow(t, {place: members.length > 1})).join(''));
   bindEdits();
 }
 function openCountry(k, name) {
-  const trips = shown().filter(t => t.cc === k).sort(byDate);
+  const trips = shown().filter(t => inCountry(t, k)).sort(byDate);
   const nn = trips.reduce((s, t) => s + nights(t), 0);
   view = 'country';
   openPanel(name, `${cnt(trips.length)} · ${nn} night${nn === 1 ? '' : 's'}`, trips.map(t => tripRow(t, {place: true})).join(''));
@@ -931,13 +961,13 @@ function openList() {
   view = 'list';
   const draw = q => {
     const nq = norm(q);
-    const L = shown().filter(t => !nq || norm([t.fixture, t.title, t.htype, t.who, t.stay, t.venue.n, t.venue.city, t.cn, t.comp, t.bc, t.notes, t.from && t.from.code, t.to && t.to.code].join(' ')).includes(nq)).sort(byDate);
+    const L = shown().filter(t => !nq || norm([t.fixture, t.title, destsOf(t).map(d => d.n).join(' '), t.venue.n, t.venue.city, t.cn, t.comp, t.bc, t.notes, t.from && t.from.code, t.to && t.to.code].join(' ')).includes(nq)).sort(byDate);
     let html = '', yr = '';
     for (const t of L) { const y = t.start.slice(0, 4); if (y !== yr) { yr = y; html += `<h4 class="yr">${y}</h4>`; } html += tripRow(t, {place: true}); }
     $('#plist').innerHTML = html || `<p class="empty">${q ? `No ${noun(2)} match.` : `No ${noun(2)} yet. Use + to add one, or import a CSV in Settings.`}</p>`;
     $('#plist').querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openForm(S.trips[b.dataset.edit])));
   };
-  openPanel('All ' + noun(2), $('#stats').textContent, `<input class="search" id="psearch" type="search" placeholder="${isHol() ? 'Search holiday, place, country, who with' : 'Search fixture, venue, country, broadcaster'}" autocomplete="off"><div id="plist"></div>`);
+  openPanel('All ' + noun(2), $('#stats').textContent, `<input class="search" id="psearch" type="search" placeholder="${isHol() ? 'Search holiday, place or country' : 'Search fixture, venue, country, broadcaster'}" autocomplete="off"><div id="plist"></div>`);
   $('#psearch').addEventListener('input', e => draw(e.target.value));
   draw('');
 }
@@ -951,6 +981,7 @@ function openForm(t) {
   const editing = !!t;
   F = t ? JSON.parse(JSON.stringify(t)) : {id: uid(), kind: S.mode, start: '', end: '', fixture: '', comp: '', bc: '', title: '', htype: '', who: '', stay: '', venue: null, mode: 'flight', from: null, to: null, notes: ''};
   const hol = (F.kind || 'work') === 'holiday';
+  if (hol) F.dests = t && t.dests && t.dests.length ? t.dests.slice() : (t && t.venue ? [t.venue] : []);
   if (!editing) {
     const ap = GAZ && GAZ.byIata[S.set.airport];
     F.from = ap ? apRef(ap) : null;
@@ -959,20 +990,17 @@ function openForm(t) {
   const opts = a => a.map(x => `<option value="${esc(x)}">`).join('');
   openPanel((editing ? 'Edit ' : 'Add ') + noun(1), editing ? (hol ? (t.title || t.venue.n) : (t.fixture || t.venue.n)) : '', `
 <form id="tf" novalidate autocomplete="off">
-  ${hol ? `<div class="f"><label for="f-title">Holiday name</label><input id="f-title" placeholder="e.g. Lisbon long weekend" value="${esc(F.title)}"></div>
-  <div class="row2"><div class="f"><label for="f-htype">Type</label><select id="f-htype"><option value="">Choose…</option>${HTYPES.map(x => `<option ${F.htype === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-  <div class="f"><label for="f-who">Travelling with</label><input id="f-who" list="dl-who" value="${esc(F.who)}"><datalist id="dl-who">${opts(WHOS)}</datalist></div></div>`
+  ${hol ? `<div class="f"><label for="f-title">Holiday name</label><input id="f-title" placeholder="e.g. Lisbon and Sintra" value="${esc(F.title)}"></div>`
   : `<div class="f"><label for="f-fix">Fixture or event</label><input id="f-fix" placeholder="e.g. Real Madrid v Arsenal" value="${esc(F.fixture)}"></div>
   <div class="row2"><div class="f"><label for="f-comp">Competition</label><input id="f-comp" list="dl-comp" value="${esc(F.comp)}"><datalist id="dl-comp">${opts(COMPS)}</datalist></div>
   <div class="f"><label for="f-bc">Broadcaster</label><input id="f-bc" list="dl-bc" value="${esc(F.bc)}"><datalist id="dl-bc">${opts(BCS)}</datalist></div></div>`}
-  <div class="f"><label for="f-ven">${hol ? 'Destination' : 'Venue'}</label><input id="f-ven" placeholder="${hol ? 'City or place' : 'Stadium, studio or city'}" value="${esc(F.venue ? F.venue.n : '')}"><div class="sugg" id="s-ven"></div>
+  <div class="f"><label for="f-ven">${hol ? 'Destinations' : 'Venue'}</label>${hol ? '<div class="dests" id="dests"></div>' : ''}<input id="f-ven" placeholder="${hol ? 'Add a city or place' : 'Stadium, studio or city'}" value="${hol ? '' : esc(F.venue ? F.venue.n : '')}"><div class="sugg" id="s-ven"></div>
     <div class="loc" id="venloc"></div></div>
   <div class="row2"><div class="f"><label for="f-start">Leave</label><input id="f-start" type="date" min="${minDate()}" value="${esc(F.start)}"></div>
   <div class="f"><label for="f-end">Back</label><input id="f-end" type="date" min="${esc(F.start || minDate())}" value="${esc(F.end)}"></div></div>
   <div class="hint" id="durhint"></div>
   <div class="f"><span class="lbl2">Travel</span><div class="seg" id="f-mode">${Object.keys(MODES).map(m => `<button type="button" data-m="${m}" aria-pressed="${F.mode === m}">${MODES[m]}</button>`).join('')}</div></div>
   <div id="routef"></div>
-  ${hol ? `<div class="f"><label for="f-stay">Where you stayed</label><input id="f-stay" placeholder="Hotel, Airbnb, friends…" value="${esc(F.stay)}"></div>` : ''}
   <div class="f"><label for="f-notes">Notes</label><textarea id="f-notes" placeholder="${hol ? 'Restaurants, tips, memories' : 'Hotel, crew, anything to remember'}">${esc(F.notes)}</textarea></div>
   <p class="hint bad" id="ferr" hidden></p>
 </form>`, `<div id="fbtns" style="display:flex;gap:8px;width:100%">${editing ? '<button class="btn ghost" type="button" id="fdel">Delete</button>' : ''}<button class="btn" type="button" id="fcancel">Cancel</button><button class="btn pri" type="button" id="fsave">${editing ? 'Save changes' : 'Add ' + noun(1)}</button></div>`);
@@ -990,9 +1018,9 @@ function openForm(t) {
     if (F.mode === 'flight' && (!F.from || !F.from.code)) { const ap = GAZ && GAZ.byIata[S.set.airport]; F.from = ap ? apRef(ap) : null; }
     renderRoute();
   }));
-  setupSugg($('#f-ven'), $('#s-ven'), hol ? ['city'] : ['venue', 'city'], x => { setVenue(x); });
-  $('#f-ven').addEventListener('input', () => { if (F.venue && $('#f-ven').value.trim() !== F.venue.n) { F.venue = Object.assign({}, F.venue, {n: $('#f-ven').value.trim()}); } renderVenLoc(); });
-  renderVenLoc();
+  setupSugg($('#f-ven'), $('#s-ven'), hol ? ['city'] : ['venue', 'city'], x => { if (hol) addDest(x); else setVenue(x); });
+  $('#f-ven').addEventListener('input', () => { if (!hol && F.venue && $('#f-ven').value.trim() !== F.venue.n) { F.venue = Object.assign({}, F.venue, {n: $('#f-ven').value.trim()}); } renderVenLoc(); });
+  if (hol) { destFirst = F.dests[0] ? dkey(F.dests[0]) : ''; renderDests(); } else renderVenLoc();
   renderRoute();
   $('#fcancel').addEventListener('click', () => { closePanel(); });
   $('#fsave').addEventListener('click', saveForm);
@@ -1013,9 +1041,37 @@ function setVenue(x) {
   renderVenLoc();
   renderRoute();
 }
+let destFirst = '';
+const dkey = d => d.lat.toFixed(3) + ',' + d.lng.toFixed(3);
+function addDest(x) {
+  F.dests.push({n: x.n, city: x.t === 'city' ? x.n : (x.city || ''), lat: x.lat, lng: x.lng});
+  $('#f-ven').value = '';
+  syncDests();
+}
+function syncDests() {
+  F.venue = F.dests[0] || null;
+  if (F.venue && dkey(F.venue) !== destFirst) { // the arrival airport follows the first destination
+    destFirst = dkey(F.venue);
+    if (F.mode === 'flight' && GAZ) { const ap = nearestAirport(F.venue); if (ap) F.to = apRef(ap); }
+  }
+  renderDests();
+  renderRoute();
+}
+function renderDests() {
+  const el = $('#dests');
+  if (!el) return;
+  el.innerHTML = F.dests.map((d, i) => `<span class="dchip">${esc(d.n)}<button type="button" data-rm="${i}" aria-label="Remove ${esc(d.n)}">×</button></span>`).join('');
+  el.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { F.dests.splice(+b.dataset.rm, 1); syncDests(); }));
+  renderVenLoc();
+}
 function renderVenLoc() {
   const el = $('#venloc');
   if (!el) return;
+  if ((F.kind || 'work') === 'holiday') {
+    el.innerHTML = `<span>${F.dests.length ? 'Add another from the list, or' : 'Pick from the list, or'}</span><button type="button" class="link" id="vpick">place one on the map</button>`;
+    $('#vpick').addEventListener('click', startPick);
+    return;
+  }
   if (F.venue && F.venue.lat != null) {
     const c = countryAt(F.venue.lat, F.venue.lng);
     el.innerHTML = `<span class="ok">Located${c ? ' in ' + esc(c.n) : ''}</span><button type="button" class="link" id="vpick">Adjust on map</button>`;
@@ -1076,7 +1132,9 @@ function finishPick(ll) {
   const name = $('#f-ven').value.trim();
   let city = '';
   if (GAZ) { let bd = 40, b = null; for (const p of GAZ.P) { const d = dist(p, {lat: ll.lat, lng: ll.lng}); if (d < bd) { bd = d; b = p; } } if (b) city = b.n; }
-  F.venue = {n: name || city || 'Pinned place', city, lat: +ll.lat.toFixed(5), lng: +ll.lng.toFixed(5)};
+  const pv = {n: name || city || 'Pinned place', city, lat: +ll.lat.toFixed(5), lng: +ll.lng.toFixed(5)};
+  if ((F.kind || 'work') === 'holiday') { F.dests.push(pv); $('#f-ven').value = ''; cancelPick(); syncDests(); return; }
+  F.venue = pv;
   $('#f-ven').value = F.venue.n;
   if (F.mode === 'flight' && GAZ && !F.to) { const ap = nearestAirport(F.venue); if (ap) F.to = apRef(ap); }
   cancelPick();
@@ -1088,7 +1146,7 @@ function saveForm() {
   const hol = (F.kind || 'work') === 'holiday';
   F.kind = hol ? 'holiday' : 'work';
   if (hol) {
-    F.title = $('#f-title').value.trim(); F.htype = $('#f-htype').value; F.who = $('#f-who').value.trim(); F.stay = $('#f-stay').value.trim();
+    F.title = $('#f-title').value.trim();
   } else {
     F.fixture = $('#f-fix').value.trim(); F.comp = $('#f-comp').value.trim(); F.bc = $('#f-bc').value.trim();
   }
@@ -1096,9 +1154,15 @@ function saveForm() {
   F.start = $('#f-start').value;
   F.end = $('#f-end').value || F.start;
   const vn = $('#f-ven').value.trim();
-  if (!F.venue || F.venue.lat == null) return err(hol ? 'Choose the destination from the list, or set it on the map.' : 'Choose the venue from the list, or set it on the map.');
-  if (hol && !F.title) F.title = F.venue.n;
-  if (vn) F.venue.n = vn;
+  if (hol) {
+    if (vn) return err('Pick that place from the list to add it, or clear the box.');
+    if (!F.dests.length) return err('Add at least one destination.');
+    F.venue = F.dests[0];
+    if (!F.title) F.title = F.dests.map(d => d.n).join(', ');
+  } else {
+    if (!F.venue || F.venue.lat == null) return err('Choose the venue from the list, or set it on the map.');
+    if (vn) F.venue.n = vn;
+  }
   if (!F.start) return err('Add the date you left.');
   if (!hol && F.start < MIN_DATE) return err('Trips start from 1 Nov 2024.');
   if (F.end < F.start) return err('The return date is before the departure date.');
@@ -1108,6 +1172,7 @@ function saveForm() {
   } else if (!F.from || F.from.lat == null) return err('Choose where you set off from.');
   const c = countryAt(F.venue.lat, F.venue.lng);
   F.cc = c ? c.k : null; F.cn = c ? c.n : null;
+  if (hol) Object.assign(F, holC(F));
   F.ts = Date.now();
   delete F.deleted;
   S.trips[F.id] = F;
@@ -1130,7 +1195,7 @@ function openSettings() {
   const ranges = [['all', 'All time'], ['30d', 'Last 30 days'], ['3m', 'Last 3 months'], ['6m', 'Last 6 months'], ['12m', 'Last 12 months'], ['ytd', 'This year']]
     .concat(seasons.map(a => ['s:' + a, `Season ${a}/${String(a + 1).slice(2)}`]), years.map(y => ['y:' + y, y]), [['custom', 'Custom dates…']]);
   const uniq = k => [...new Set(all.map(t => t[k]).filter(Boolean))].sort();
-  const ccs = [...new Map(all.filter(t => t.cc).map(t => [t.cc, t.cn || t.cc]))].sort((a, b) => a[1].localeCompare(b[1]));
+  const ccs = [...new Map(all.flatMap(t => tcs(t)).map(k => [k, cname(k)]))].sort((a, b) => a[1].localeCompare(b[1]));
   const sel = (id, label, cur, opts, any) => `<div class="set"><div><span>${label}</span></div><select class="inp fsel" id="${id}" style="width:auto;max-width:58%">${[['', any]].concat(opts).map(o => `<option value="${esc(o[0])}" ${cur === o[0] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>`;
   const tog = (k, title, sub) => `<label class="set"><div><span>${title}</span>${sub ? `<small>${sub}</small>` : ''}</div><input class="tog" type="checkbox" data-k="${k}" ${S.set[k] ? 'checked' : ''}></label>`;
   openPanel('Settings', 'Rugged Map ' + APP_V + (hol ? ' · Holiday' : ' · Work'), `
@@ -1141,7 +1206,7 @@ ${tog('shade', 'Country shading', 'Darker the more trips there')}
 <p class="hint" id="fcount"></p>
 <div class="set"><div><span>Date range</span></div><select class="inp fsel" id="f-range" style="width:auto;max-width:58%">${ranges.map(o => `<option value="${o[0]}" ${f.range === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
 <div class="row2 fcustom" id="f-custom" ${f.range === 'custom' ? '' : 'hidden'}><div class="f"><label for="f-from">From</label><input class="inp" id="f-from" type="date" min="${minDate()}" value="${esc(f.from)}"></div><div class="f"><label for="f-to">To</label><input class="inp" id="f-to" type="date" min="${minDate()}" value="${esc(f.to)}"></div></div>
-${hol ? sel('f-htype', 'Type', f.htype, HTYPES.map(x => [x, x]), 'All types') + sel('f-who', 'Travelling with', f.who, uniq('who').map(x => [x, x]), 'Anyone')
+${hol ? ''
   : sel('f-comp', 'Competition', f.comp, uniq('comp').map(x => [x, x]), 'All competitions') + sel('f-bc', 'Broadcaster', f.bc, uniq('bc').map(x => [x, x]), 'All broadcasters')}
 ${sel('f-mode', 'Transport', f.mode, Object.entries(MODES), 'All transport')}
 ${sel('f-cc', 'Country', f.cc, ccs, 'All countries')}
@@ -1165,7 +1230,7 @@ ${sel('f-cc', 'Country', f.cc, ccs, 'All countries')}
   $('#f-range').addEventListener('change', e => { $('#f-custom').hidden = e.target.value !== 'custom'; fset('range', e.target.value); });
   $('#f-from').addEventListener('change', e => fset('from', e.target.value));
   $('#f-to').addEventListener('change', e => fset('to', e.target.value));
-  (hol ? [['htype', 'f-htype'], ['who', 'f-who']] : [['comp', 'f-comp'], ['bc', 'f-bc']]).concat([['mode', 'f-mode'], ['cc', 'f-cc']]).forEach(([k, id]) => $('#' + id).addEventListener('change', e => fset(k, e.target.value)));
+  (hol ? [] : [['comp', 'f-comp'], ['bc', 'f-bc']]).concat([['mode', 'f-mode'], ['cc', 'f-cc']]).forEach(([k, id]) => $('#' + id).addEventListener('change', e => fset(k, e.target.value)));
   $('#f-reset').addEventListener('click', () => { S.set[hol ? 'hf' : 'f'] = Object.assign({}, DEF_SET[hol ? 'hf' : 'f']); saveSet(); refresh(); openSettings(); });
   fcount();
   gaz().then(() => {
@@ -1187,8 +1252,8 @@ ${sel('f-cc', 'Country', f.cc, ccs, 'All countries')}
 $('#gear').addEventListener('click', () => { if (view === 'settings') closePanel(); else openSettings(); });
 
 // ---------- CSV ----------
-const CSV_COLS = ['start_date', 'end_date', 'fixture', 'competition', 'broadcaster', 'venue', 'city', 'lat', 'lng', 'transport', 'from', 'to', 'notes', 'kind', 'title', 'holiday_type', 'with', 'stay'];
-const CSV_EX_H = 'start_date,end_date,title,holiday_type,with,stay,venue,city,lat,lng,transport,from,to,notes\n2025-05-02,2025-05-05,Lisbon long weekend,City break,Partner,Alfama Airbnb,Lisbon,Lisbon,,,flight,LHR,LIS,\n2025-10-18,2025-10-25,Marrakech week,Culture,Friends,Riad in the medina,Marrakech,Marrakech,,,flight,LGW,RAK,';
+const CSV_COLS = ['start_date', 'end_date', 'fixture', 'competition', 'broadcaster', 'venue', 'city', 'lat', 'lng', 'transport', 'from', 'to', 'notes', 'kind', 'title'];
+const CSV_EX_H = 'start_date,end_date,title,destinations,transport,from,to,notes\n2025-05-02,2025-05-05,Lisbon and Sintra,Lisbon; Sintra,flight,LHR,LIS,\n2025-10-18,2025-10-25,Morocco week,Marrakech; Essaouira,flight,LGW,RAK,';
 const CSV_EX_W = 'start_date,end_date,fixture,competition,broadcaster,venue,city,lat,lng,transport,from,to,notes\n2025-03-11,2025-03-13,Real Madrid v Arsenal,UEFA Champions League,TNT Sports,Santiago Bernabéu,Madrid,,,flight,LHR,MAD,\n2025-04-05,2025-04-05,Man City v Man United,Premier League,Premier League Productions,Etihad Stadium,Manchester,,,train,Oxford,,';
 const csvEx = () => (isHol() ? CSV_EX_H : CSV_EX_W);
 function parseCsv(txt) {
@@ -1226,7 +1291,7 @@ function findPlace(name, city, kinds) {
 function rowsToTrips(rows) {
   const head = rows[0].map(h => norm(h).replace(/ /g, '_'));
   const idx = k => head.indexOf(k);
-  const alias = {start_date: ['start_date', 'start', 'date', 'leave', 'depart'], end_date: ['end_date', 'end', 'back', 'return'], fixture: ['fixture', 'event', 'match'], competition: ['competition', 'comp'], broadcaster: ['broadcaster', 'bc', 'client'], venue: ['venue', 'stadium', 'place', 'destination'], city: ['city', 'town'], lat: ['lat', 'latitude'], lng: ['lng', 'lon', 'long', 'longitude'], transport: ['transport', 'mode', 'travel'], from: ['from', 'origin'], to: ['to', 'destination', 'arrival'], notes: ['notes', 'note', 'comments'], kind: ['kind', 'type_of_trip', 'mode_of_trip'], title: ['title', 'holiday', 'name'], holiday_type: ['holiday_type', 'htype', 'type'], with: ['with', 'who', 'travelling_with'], stay: ['stay', 'accommodation', 'hotel']};
+  const alias = {start_date: ['start_date', 'start', 'date', 'leave', 'depart'], end_date: ['end_date', 'end', 'back', 'return'], fixture: ['fixture', 'event', 'match'], competition: ['competition', 'comp'], broadcaster: ['broadcaster', 'bc', 'client'], venue: ['venue', 'stadium', 'place', 'destination'], city: ['city', 'town'], lat: ['lat', 'latitude'], lng: ['lng', 'lon', 'long', 'longitude'], transport: ['transport', 'mode', 'travel'], from: ['from', 'origin'], to: ['to', 'destination', 'arrival'], notes: ['notes', 'note', 'comments'], kind: ['kind', 'type_of_trip', 'mode_of_trip'], title: ['title', 'holiday', 'name']};
   const col = {};
   for (const k of CSV_COLS) col[k] = alias[k].map(idx).find(i => i >= 0);
   if (col.start_date == null) return {ok: [], bad: [{line: 1, why: 'No start_date column. Use the template headers.'}]};
@@ -1239,16 +1304,25 @@ function rowsToTrips(rows) {
     const kd = /hol|vac/.test(norm(g('kind'))) ? 'holiday' : /work/.test(norm(g('kind'))) ? 'work' : S.mode, hol = kd === 'holiday';
     if (!hol && start < MIN_DATE) return why('before 1 Nov 2024');
     if (end < start) return why('end date before start date');
-    let venue = null;
+    let venue = null, dests = null;
     const lat = parseFloat(g('lat')), lng = parseFloat(g('lng'));
+    if (hol && !(isFinite(lat) && isFinite(lng))) {
+      dests = [];
+      for (const nm of (g('venue') || g('city')).split(/[;|]/).map(x => x.trim()).filter(Boolean)) {
+        const pl = findPlace(nm, nm, ['city']);
+        if (!pl) return why(`couldn't place "${nm}" (use a city name, or add lat and lng)`);
+        dests.push({n: pl.n, city: pl.t === 'city' ? pl.n : pl.city, lat: pl.lat, lng: pl.lng});
+      }
+    }
     if (isFinite(lat) && isFinite(lng)) venue = {n: g('venue') || g('city') || 'Pinned place', city: g('city'), lat, lng};
     else { const p = findPlace(g('venue'), g('city'), hol ? ['city'] : ['venue', 'city']); if (p) venue = {n: g('venue') || p.n, city: g('city') || (p.t === 'city' ? p.n : p.city), lat: p.lat, lng: p.lng}; }
+    if (hol && dests && dests.length) venue = dests[0];
     if (!venue) return why(`couldn't place "${g('venue') || g('city')}" (add lat and lng, or a city)`);
     let mode = norm(g('transport'));
     mode = /fl|plane|air/.test(mode) ? 'flight' : /train|rail|eurostar/.test(mode) ? 'train' : /dr|car|van|road|coach|bus/.test(mode) ? 'drive' : '';
     if (!mode) return why('transport should be flight, train or drive');
     const t = {id: uid(), kind: kd, start, end, venue, mode, notes: g('notes'), ts: Date.now()};
-    if (hol) Object.assign(t, {title: g('title') || g('fixture') || venue.n, htype: g('holiday_type'), who: g('with'), stay: g('stay')});
+    if (hol) { t.dests = dests && dests.length ? dests : [venue]; t.title = g('title') || g('fixture') || t.dests.map(d => d.n).join(', '); }
     else Object.assign(t, {fixture: g('fixture'), comp: g('competition'), bc: g('broadcaster')});
     if (mode === 'flight') {
       const fa = GAZ.byIata[g('from').toUpperCase()] || GAZ.byIata[S.set.airport];
@@ -1261,6 +1335,7 @@ function rowsToTrips(rows) {
       else { const p = findPlace(f, f, ['city', 'venue']); if (!p) return why(`couldn't place "${f}"`); t.from = {n: p.n, lat: p.lat, lng: p.lng}; }
     }
     const c = countryAt(venue.lat, venue.lng); t.cc = c ? c.k : null; t.cn = c ? c.n : null;
+    if (hol) Object.assign(t, holC(t));
     ok.push(t);
   });
   return {ok, bad};
@@ -1268,7 +1343,7 @@ function rowsToTrips(rows) {
 function openImport() {
   view = 'import';
   openPanel('Import ' + noun(2), 'From a CSV file or pasted text', `
-<p class="hint">One ${noun(1)} per row, added to the ${isHol() ? 'Holiday' : 'Work'} map. Dates as 2025-03-11 or 11/03/2025. Venues match the built-in list or a city; add lat and lng for anything else. Transport is flight, train or drive. For flights, from and to are airport codes; for train and drive, from is a city or home.</p>
+<p class="hint">One ${noun(1)} per row, added to the ${isHol() ? 'Holiday' : 'Work'} map.${isHol() ? ' Put several destinations in one cell, separated by semicolons.' : ''} Dates as 2025-03-11 or 11/03/2025. Venues match the built-in list or a city; add lat and lng for anything else. Transport is flight, train or drive. For flights, from and to are airport codes; for train and drive, from is a city or home.</p>
 <pre>${esc(csvEx())}</pre>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="btn" type="button" id="i-copy">Copy template</button><label class="btn" style="display:inline-flex;align-items:center">Choose file<input type="file" id="i-file" accept=".csv,text/csv,text/plain" hidden></label></div>
 <form onsubmit="return false"><div class="f"><label for="i-txt">Or paste CSV</label><textarea id="i-txt" style="min-height:130px;font-size:13px" placeholder="start_date,end_date,fixture,…"></textarea></div></form>
@@ -1300,7 +1375,7 @@ function openImport() {
 }
 function exportCsv() {
   const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  const lines = [CSV_COLS.join(',')].concat(liveAll().sort((a, b) => a.start.localeCompare(b.start)).map(t => [t.start, t.end, t.fixture, t.comp, t.bc, t.venue.n, t.venue.city, t.venue.lat, t.venue.lng, t.mode, t.mode === 'flight' ? t.from && t.from.code : t.from && t.from.n, t.mode === 'flight' ? t.to && t.to.code : '', t.notes, t.kind || 'work', t.title, t.htype, t.who, t.stay].map(q).join(',')));
+  const lines = [CSV_COLS.join(',')].concat(liveAll().sort((a, b) => a.start.localeCompare(b.start)).map(t => [t.start, t.end, t.fixture, t.comp, t.bc, t.kind === 'holiday' ? destsOf(t).map(d => d.n).join('; ') : t.venue.n, t.venue.city, t.venue.lat, t.venue.lng, t.mode, t.mode === 'flight' ? t.from && t.from.code : t.from && t.from.n, t.mode === 'flight' ? t.to && t.to.code : '', t.notes, t.kind || 'work', t.title].map(q).join(',')));
   const csv = lines.join('\n');
   try {
     const a = document.createElement('a');

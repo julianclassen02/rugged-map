@@ -14,9 +14,10 @@ On iPhone: open the Pages address in Safari > Share > Add to Home Screen.
 One app, one switch under the title card (top left on a laptop, along the top on a phone): **Work | Holiday**. The title reads Holiday Map in holiday mode. The two never share a screen: switching hides one set and shows the other, recolours the whole app and the map, resets the filters view and flies to that mode's starting view.
 
 - **Work** keeps everything above: fixture, competition, broadcaster, stadiums. Dark green leads, rose is the second colour (flight-arc end). Pins are red in both modes.
-- **Holiday**: rose and white lead, green is the accent (links). Fields are holiday name, type (city break, beach, ski, road trip, culture, hiking and nature, festival, other), travelling with, destination, dates, transport, where you stayed, notes. Dates can be any time. No stadiums: pins stay at every zoom.
+- **Holiday**: rose and white lead, green is the accent (links). Fields are holiday name, destinations (add as many as the trip had), dates and transport, plus notes. Dates can be any time. No stadiums.
+- Pins: on the Europe view a holiday has one pin at the airport you flew to (or its first destination if you went by train or car). At country view and closer the airport pin goes and every destination of the trip gets its own pin. Clicking an airport pin opens its holidays and flies in far enough to separate the destinations.
 - Holiday presets: World and Europe (wide enough to include Morocco). The destination search has about 60 extra holiday places (Marrakech, Santorini, Zermatt, Amalfi and so on) on top of the city list.
-- Each mode has its own display filters (holiday: date range, type, travelling with, transport, country).
+- Each mode has its own display filters (holiday: date range, transport, country).
 - Trips carry a `kind` field (`work` or `holiday`); trips from before v1.5 count as work. It rides in the existing jsonb `data` column, so sync needed no migration. The chosen mode is stored per device.
 - Palette: Vivid Dark Green #173E2C, Soft Rose Pink #CF8A93, Pale Olive #9CAF88, Blush #E6C1BC, Pale Antique White #F7F3E8.
 
@@ -61,7 +62,7 @@ Trips live in the Kitchen Table Supabase project, table `rugged_trips`, reached 
 ## CSV columns
 
 Work: `start_date,end_date,fixture,competition,broadcaster,venue,city,lat,lng,transport,from,to,notes`
-Holiday: `start_date,end_date,title,holiday_type,with,stay,venue,city,lat,lng,transport,from,to,notes` (venue is the destination)
+Holiday: `start_date,end_date,title,destinations,transport,from,to,notes` (several destinations in one cell, separated by semicolons)
 Export writes one file with every column plus `kind`. Import adds rows to the mode you are in unless a `kind` column says `work` or `holiday`.
 
 Dates as `2025-03-11` or `11/03/2025`. Venue matches the built-in list or a city; add `lat`,`lng` for anything else. `transport` is flight, train or drive. Flights: `from` and `to` are airport codes (`to` defaults to the airport nearest the venue). Train and drive: `from` is a city or `home`.
