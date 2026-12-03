@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rugged Map</title>
 <meta name="theme-color" content="#F7F3E8">
-<script>try{document.documentElement.dataset.mode=localStorage.getItem("rm-mode")==="holiday"?"holiday":"work"}catch(e){document.documentElement.dataset.mode="work"}</script>
+<script>document.documentElement.dataset.mode="holiday"</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -265,14 +265,14 @@ html[data-mode=holiday] #gate{background:rgba(251,244,241,.82)}
 <form id="gform" autocomplete="off" novalidate><div id="gbody"></div><p id="gmsg" role="alert"></p><button class="btn pri" type="submit" id="ggo">Log in</button></form></div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#6A737A"/><stop offset=".55" stop-color="#E4E8EB"/><stop offset="1" stop-color="#8D959B"/></linearGradient><radialGradient id="pb" cx=".36" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--pb1)"/><stop offset=".45" style="stop-color:var(--pb2)"/><stop offset="1" style="stop-color:var(--pb3)"/></radialGradient></defs></svg>
 
-<script src="venues.js?v=1.5.6" charset="utf-8"></script>
-<script src="stadiums.js?v=1.5.6" charset="utf-8"></script>
+<script src="venues.js?v=1.5.7" charset="utf-8"></script>
+<script src="stadiums.js?v=1.5.7" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.5.6';
+const APP_V = '1.5.7';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -311,7 +311,7 @@ const narrow = () => innerWidth <= 640;
 
 // ---------- state ----------
 const DEF_SET = {arcs: false, ground: false, shade: true, f: {range: 'all', from: '', to: '', comp: '', bc: '', mode: '', cc: ''}, hf: {range: 'all', from: '', to: '', mode: '', cc: ''}, home: {n: 'Oxford', lat: 51.752, lng: -1.2577}, airport: 'LHR'};
-const S = {trips: {}, dirty: [], since: null, set: Object.assign({}, DEF_SET), code: lsGet('rm-code') || '', preset: 'europe', mode: lsGet('rm-mode') === 'holiday' ? 'holiday' : 'work'};
+const S = {trips: {}, dirty: [], since: null, set: Object.assign({}, DEF_SET), code: lsGet('rm-code') || '', preset: 'heu', mode: 'holiday'}; // the app always opens on the Holiday map
 try {
   const d = JSON.parse(lsGet('rm-data') || '{}');
   if (d.trips) S.trips = d.trips;
@@ -1458,7 +1458,7 @@ function setMode(m) {
   if (m === S.mode) return;
   if (picking) cancelPick();
   closePanel(); hideTip();
-  S.mode = m; lsSet('rm-mode', m);
+  S.mode = m;
   S.preset = m === 'holiday' ? 'heu' : 'europe';
   buildPresets();
   applyTheme();
