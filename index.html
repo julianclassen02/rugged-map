@@ -120,7 +120,7 @@ button{cursor:pointer}
 #panel header h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em;flex:1;line-height:1.2}
 #panel header p{margin:2px 0 0;font-size:13px;color:var(--ink2);font-weight:500}
 #panel .x{width:40px;height:40px;border-radius:50%;border:0;background:var(--chip);display:grid;place-items:center;flex:none}
-#panel .body{flex:1;overflow-y:auto;padding:12px 20px 20px;overscroll-behavior:contain}
+#panel .body{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 20px 20px;overscroll-behavior:contain}
 #panel .foot{padding:12px 20px calc(12px + var(--sab));border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;background:#fff}
 .grab{display:none}
 
@@ -148,6 +148,8 @@ form label,.lbl2{font-size:13px;font-weight:600;color:var(--ink2)}
 form input,form textarea,form select,.inp{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--inp);font-size:16px;min-height:44px}
 form input:focus,form textarea:focus,form select:focus{border-color:var(--ink);background:#fff;outline:none}
 form textarea{min-height:70px;resize:vertical}
+form input[type=date]{display:block;min-width:0;max-width:100%;width:100%;-webkit-appearance:none;appearance:none;text-align:left}
+.row2>*{min-width:0}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--chip);border-radius:11px;padding:4px}
 .seg button{border:0;background:none;border-radius:8px;padding:8px 4px;font-weight:600;font-size:14px;color:var(--ink2);min-height:38px}
@@ -212,6 +214,9 @@ body.picking #map canvas{cursor:crosshair!important}
   #add{bottom:calc(22px + var(--sab));right:calc(16px + var(--sar))}
   #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:82vh;max-height:82dvh;border-radius:18px 18px 0 0;transform:translateY(105%)}
   #panel.open{transform:none}
+  #panel.tall{top:0;height:100vh;height:100dvh;max-height:none;border-radius:0}
+  #panel.tall header{padding-top:calc(14px + var(--sat))}
+  #panel.tall .grab{display:none}
   .grab{display:block;width:40px;height:5px;border-radius:3px;background:var(--togoff);margin:8px auto 0}
   #panel header{padding-top:8px}
 }
@@ -233,14 +238,14 @@ body.picking #map canvas{cursor:crosshair!important}
 <div id="tip"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#6A737A"/><stop offset=".55" stop-color="#E4E8EB"/><stop offset="1" stop-color="#8D959B"/></linearGradient><radialGradient id="pb" cx=".36" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--pb1)"/><stop offset=".45" style="stop-color:var(--pb2)"/><stop offset="1" style="stop-color:var(--pb3)"/></radialGradient></defs></svg>
 
-<script src="venues.js?v=1.5.3" charset="utf-8"></script>
-<script src="stadiums.js?v=1.5.3" charset="utf-8"></script>
+<script src="venues.js?v=1.5.4" charset="utf-8"></script>
+<script src="stadiums.js?v=1.5.4" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.5.3';
+const APP_V = '1.5.4';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -898,6 +903,7 @@ map.on('click', e => {
 const panel = $('#panel');
 let view = null;
 function openPanel(title, sub, body, foot) {
+  panel.classList.remove('tall');
   $('#ptitle').textContent = title;
   $('#psub').textContent = sub || '';
   $('#psub').hidden = !sub;
@@ -1004,6 +1010,7 @@ function openForm(t) {
   <div class="f"><label for="f-notes">Notes</label><textarea id="f-notes" placeholder="${hol ? 'Restaurants, tips, memories' : 'Hotel, crew, anything to remember'}">${esc(F.notes)}</textarea></div>
   <p class="hint bad" id="ferr" hidden></p>
 </form>`, `<div id="fbtns" style="display:flex;gap:8px;width:100%">${editing ? '<button class="btn ghost" type="button" id="fdel">Delete</button>' : ''}<button class="btn" type="button" id="fcancel">Cancel</button><button class="btn pri" type="button" id="fsave">${editing ? 'Save changes' : 'Add ' + noun(1)}</button></div>`);
+  panel.classList.add('tall'); // phone: the form fills the screen from the top
   const fs = $('#f-start'), fe = $('#f-end');
   const dur = () => {
     fe.min = fs.value || minDate();
@@ -1083,8 +1090,7 @@ function renderRoute() {
   if (!el) return;
   if (F.mode === 'flight') {
     el.innerHTML = `<div class="row2"><div class="f"><label for="f-from">From airport</label><input id="f-from" placeholder="LHR" value="${esc(F.from && F.from.code ? F.from.code + ' · ' + (F.from.city || F.from.n) : '')}"><div class="sugg" id="s-from"></div></div>
-<div class="f"><label for="f-to">To airport</label><input id="f-to" placeholder="MAD" value="${esc(F.to && F.to.code ? F.to.code + ' · ' + (F.to.city || F.to.n) : '')}"><div class="sugg" id="s-to"></div></div></div>
-<p class="hint">Arrival airport fills in from the venue. Change it if you flew elsewhere.</p>`;
+<div class="f"><label for="f-to">To airport</label><input id="f-to" placeholder="MAD" value="${esc(F.to && F.to.code ? F.to.code + ' · ' + (F.to.city || F.to.n) : '')}"><div class="sugg" id="s-to"></div></div></div>`;
     setupSugg($('#f-from'), $('#s-from'), ['air'], x => { F.from = apRef(x); $('#f-from').value = x.code + ' · ' + (x.city || x.n); });
     setupSugg($('#f-to'), $('#s-to'), ['air'], x => { F.to = apRef(x); $('#f-to').value = x.code + ' · ' + (x.city || x.n); });
   } else {
