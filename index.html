@@ -150,6 +150,10 @@ form input:focus,form textarea:focus,form select:focus{border-color:var(--ink);b
 form textarea{min-height:70px;resize:vertical}
 form input[type=date]{display:block;min-width:0;max-width:100%;width:100%;-webkit-appearance:none;appearance:none;text-align:left}
 .row2>*{min-width:0}
+.dwrap{position:relative}
+.dph{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#9A9A90;pointer-events:none;font-size:16px}
+.dwrap.has .dph{display:none}
+@media (hover:hover){.dph{display:none}} /* desktop browsers already show mm/dd/yyyy; iPhone shows an empty box */
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--chip);border-radius:11px;padding:4px}
 .seg button{border:0;background:none;border-radius:8px;padding:8px 4px;font-weight:600;font-size:14px;color:var(--ink2);min-height:38px}
@@ -191,6 +195,8 @@ pre{background:var(--paper);border-radius:9px;padding:10px;font-size:12px;overfl
 #pickbar{left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%);padding:10px 10px 10px 16px;display:none;align-items:center;gap:12px;font-weight:600;z-index:8}
 #pickbar.on{display:flex}
 body.picking #map canvas{cursor:crosshair!important}
+#pickbar span{white-space:nowrap}
+body.picking #brand,body.picking #add,body.picking #legend{display:none}
 
 /* loading */
 #loading{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--paper);transition:opacity .4s}
@@ -217,6 +223,10 @@ body.picking #map canvas{cursor:crosshair!important}
   #panel.tall{top:0;height:100vh;height:100dvh;max-height:none;border-radius:0}
   #panel.tall header{padding-top:calc(14px + var(--sat))}
   #panel.tall .grab{display:none}
+  #panel.tall .body{display:flex;flex-direction:column}
+  #panel.tall form{flex:1;display:flex;flex-direction:column}
+  #panel.tall form .f.notes{flex:1}
+  #panel.tall form .f.notes textarea{flex:1;min-height:90px;resize:none}
   .grab{display:block;width:40px;height:5px;border-radius:3px;background:var(--togoff);margin:8px auto 0}
   #panel header{padding-top:8px}
 }
@@ -233,19 +243,19 @@ body.picking #map canvas{cursor:crosshair!important}
 <button id="gear" class="float round" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 <button id="add" class="float round" type="button" aria-label="Add trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 <div id="legend" class="float" hidden><span id="lname">Trips</span><div><div class="sw" id="lsw"></div><div class="lab"><em>1</em><em>2</em><em>4</em><em>8</em><em>16+</em></div></div></div>
-<div id="pickbar" class="float"><span>Tap the map to place the venue</span><button class="btn" type="button" id="pickcancel">Cancel</button></div>
+<div id="pickbar" class="float"><span>Tap the map to place it</span><button class="btn" type="button" id="pickcancel">Cancel</button></div>
 <aside id="panel" class="float" aria-hidden="true"><div class="grab"></div><header><div style="flex:1"><h2 id="ptitle"></h2><p id="psub"></p></div><button class="x" type="button" id="pclose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body" id="pbody"></div><div class="foot" id="pfoot" hidden></div></aside>
 <div id="tip"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#6A737A"/><stop offset=".55" stop-color="#E4E8EB"/><stop offset="1" stop-color="#8D959B"/></linearGradient><radialGradient id="pb" cx=".36" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--pb1)"/><stop offset=".45" style="stop-color:var(--pb2)"/><stop offset="1" style="stop-color:var(--pb3)"/></radialGradient></defs></svg>
 
-<script src="venues.js?v=1.5.4" charset="utf-8"></script>
-<script src="stadiums.js?v=1.5.4" charset="utf-8"></script>
+<script src="venues.js?v=1.5.5" charset="utf-8"></script>
+<script src="stadiums.js?v=1.5.5" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.5.4';
+const APP_V = '1.5.5';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -1002,12 +1012,12 @@ function openForm(t) {
   <div class="f"><label for="f-bc">Broadcaster</label><input id="f-bc" list="dl-bc" value="${esc(F.bc)}"><datalist id="dl-bc">${opts(BCS)}</datalist></div></div>`}
   <div class="f"><label for="f-ven">${hol ? 'Destinations' : 'Venue'}</label>${hol ? '<div class="dests" id="dests"></div>' : ''}<input id="f-ven" placeholder="${hol ? 'Add a city or place' : 'Stadium, studio or city'}" value="${hol ? '' : esc(F.venue ? F.venue.n : '')}"><div class="sugg" id="s-ven"></div>
     <div class="loc" id="venloc"></div></div>
-  <div class="row2"><div class="f"><label for="f-start">Leave</label><input id="f-start" type="date" min="${minDate()}" value="${esc(F.start)}"></div>
-  <div class="f"><label for="f-end">Back</label><input id="f-end" type="date" min="${esc(F.start || minDate())}" value="${esc(F.end)}"></div></div>
+  <div class="row2"><div class="f"><label for="f-start">Leave</label><div class="dwrap"><span class="dph">Choose date</span><input id="f-start" type="date" min="${minDate()}" value="${esc(F.start)}"></div></div>
+  <div class="f"><label for="f-end">Back</label><div class="dwrap"><span class="dph">Choose date</span><input id="f-end" type="date" min="${esc(F.start || minDate())}" value="${esc(F.end)}"></div></div></div>
   <div class="hint" id="durhint"></div>
   <div class="f"><span class="lbl2">Travel</span><div class="seg" id="f-mode">${Object.keys(MODES).map(m => `<button type="button" data-m="${m}" aria-pressed="${F.mode === m}">${MODES[m]}</button>`).join('')}</div></div>
   <div id="routef"></div>
-  <div class="f"><label for="f-notes">Notes</label><textarea id="f-notes" placeholder="${hol ? 'Restaurants, tips, memories' : 'Hotel, crew, anything to remember'}">${esc(F.notes)}</textarea></div>
+  <div class="f notes"><label for="f-notes">Notes</label><textarea id="f-notes" placeholder="${hol ? 'Restaurants, tips, memories' : 'Hotel, crew, anything to remember'}">${esc(F.notes)}</textarea></div>
   <p class="hint bad" id="ferr" hidden></p>
 </form>`, `<div id="fbtns" style="display:flex;gap:8px;width:100%">${editing ? '<button class="btn ghost" type="button" id="fdel">Delete</button>' : ''}<button class="btn" type="button" id="fcancel">Cancel</button><button class="btn pri" type="button" id="fsave">${editing ? 'Save changes' : 'Add ' + noun(1)}</button></div>`);
   panel.classList.add('tall'); // phone: the form fills the screen from the top
@@ -1016,6 +1026,7 @@ function openForm(t) {
     fe.min = fs.value || minDate();
     if (fs.value && (!fe.value || fe.value < fs.value)) fe.value = fs.value;
     $('#durhint').textContent = fs.value && fe.value ? nightsTxt({start: fs.value, end: fe.value}) : '';
+    [fs, fe].forEach(i => i.parentNode.classList.toggle('has', !!i.value));
   };
   fs.addEventListener('change', dur); fe.addEventListener('change', dur); dur();
   $('#f-mode').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
