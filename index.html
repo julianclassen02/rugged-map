@@ -54,7 +54,7 @@ button{cursor:pointer}
 #brand{top:calc(16px + var(--sat));left:calc(16px + var(--sal));padding:10px 14px;border:0;text-align:left;display:flex;flex-direction:column;gap:1px}
 #brand b{font-size:16px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
 #brand b i{width:9px;height:9px;border-radius:50%;background:var(--sec);box-shadow:0 0 0 3px var(--ring)}
-#brand span{font-size:13px;color:var(--ink2);white-space:nowrap}
+#brand>span{font-size:13px;color:var(--ink2);white-space:nowrap}
 
 /* presets */
 #map.lvl-world .maplibregl-marker{display:none}
@@ -69,6 +69,7 @@ button{cursor:pointer}
 #topbar{position:fixed;z-index:5;top:calc(16px + var(--sat));left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;width:max-content}
 #topbar .float{position:static}
 #presets,#modesw{display:flex;padding:4px;gap:2px}
+#modesw{position:fixed;z-index:5;top:calc(88px + var(--sat));left:calc(16px + var(--sal))}
 #presets button,#modesw button{border:0;background:none;padding:8px 16px;border-radius:10px;font-weight:600;font-size:14px;color:var(--ink2);min-height:38px;white-space:nowrap}
 #presets button[aria-pressed=true],#modesw button[aria-pressed=true]{background:var(--pri);color:var(--prifg)}
 #presets button:hover:not([aria-pressed=true]),#modesw button:hover:not([aria-pressed=true]){background:var(--chip);color:var(--ink)}
@@ -193,12 +194,13 @@ body.picking #map canvas{cursor:crosshair!important}
 #loading .bar{width:180px;height:3px;background:var(--line);border-radius:3px;margin:14px auto 0;overflow:hidden}
 #loading .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 
-@media (max-width:960px){#topbar{flex-direction:column;align-items:stretch;gap:8px}}
 @media (max-width:640px){
   #brand{top:auto;bottom:calc(24px + var(--sab));padding:8px 12px}
-  #brand b{font-size:14px}#brand span{font-size:12px}
-  #topbar{left:calc(12px + var(--sal));right:calc(72px + var(--sar));transform:none;width:auto;align-items:stretch}
+  #brand b{font-size:14px}#brand>span{font-size:12px}
+  #modesw{top:calc(16px + var(--sat));left:calc(12px + var(--sal));right:calc(72px + var(--sar))}
+  #topbar{top:calc(70px + var(--sat));left:calc(12px + var(--sal));right:calc(72px + var(--sar));transform:none;width:auto;align-items:stretch}
   #presets,#modesw{justify-content:space-between}
+  #presets{flex:1}
   #presets button,#modesw button{padding:8px 6px;font-size:13.5px;flex:1;min-width:0}
   #gear{right:calc(12px + var(--sar));top:calc(16px + var(--sat))}
   #legend{top:calc(128px + var(--sat));bottom:auto;left:calc(12px + var(--sal));padding:6px 10px}
@@ -215,11 +217,9 @@ body.picking #map canvas{cursor:crosshair!important}
 <div id="loading"><div><b>Rugged Map</b><span id="ldmsg">Loading map…</span><div class="bar"><i id="ldbar"></i></div></div></div>
 <div id="map" aria-label="Travel map"></div>
 
-<button id="brand" class="float" type="button" aria-label="All trips"><b><i></i>Rugged Map</b><span id="stats">No trips yet</span></button>
-<div id="topbar">
-  <div id="modesw" class="float" role="group" aria-label="Mode"><button type="button" data-m="work" aria-pressed="true">Work</button><button type="button" data-m="holiday" aria-pressed="false">Holiday</button></div>
-  <nav id="presets" class="float" aria-label="Map view"></nav>
-</div>
+<button id="brand" class="float" type="button" aria-label="All trips"><b><i></i><span id="bname">Rugged Map</span></b><span id="stats">No trips yet</span></button>
+<div id="modesw" class="float" role="group" aria-label="Mode"><button type="button" data-m="work" aria-pressed="true">Work</button><button type="button" data-m="holiday" aria-pressed="false">Holiday</button></div>
+<div id="topbar"><nav id="presets" class="float" aria-label="Map view"></nav></div>
 <button id="gear" class="float round" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 <button id="add" class="float round" type="button" aria-label="Add trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 <div id="legend" class="float" hidden><span id="lname">Trips</span><div><div class="sw" id="lsw"></div><div class="lab"><em>1</em><em>2</em><em>4</em><em>8</em><em>16+</em></div></div></div>
@@ -228,14 +228,14 @@ body.picking #map canvas{cursor:crosshair!important}
 <div id="tip"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#6A737A"/><stop offset=".55" stop-color="#E4E8EB"/><stop offset="1" stop-color="#8D959B"/></linearGradient><radialGradient id="pb" cx=".36" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--pb1)"/><stop offset=".45" style="stop-color:var(--pb2)"/><stop offset="1" style="stop-color:var(--pb3)"/></radialGradient></defs></svg>
 
-<script src="venues.js?v=1.5.1" charset="utf-8"></script>
-<script src="stadiums.js?v=1.5.1" charset="utf-8"></script>
+<script src="venues.js?v=1.5.2" charset="utf-8"></script>
+<script src="stadiums.js?v=1.5.2" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.5.1';
+const APP_V = '1.5.2';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -534,7 +534,7 @@ const PRESETS = {
   morocco: {b: [[-13.5, 27.5], [-0.5, 36]], pitch: 20}
 };
 const PRESET_BTNS = {work: [['world', 'World'], ['europe', 'Europe'], ['uk', 'UK'], ['london', 'London']], holiday: [['world', 'World'], ['heu', 'Europe']]};
-const TOPPAD = () => (innerWidth <= 960 ? 126 : 80); // the mode switch and presets stack on narrow screens
+const TOPPAD = () => (narrow() ? 126 : 80); // on phones the mode switch and presets stack along the top
 function buildPresets() {
   $('#presets').innerHTML = PRESET_BTNS[S.mode].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${k === S.preset}">${l}</button>`).join('');
 }
@@ -1324,6 +1324,8 @@ function applyTheme() {
   const mt = document.querySelector('meta[name=theme-color]'); if (mt) mt.content = T.meta;
   $('#lsw').innerHTML = T.ramp.map(c => `<span style="background:${c}"></span>`).join('');
   $('#lname').textContent = T.noun;
+  $('#bname').textContent = S.mode === 'holiday' ? 'Holiday Map' : 'Rugged Map';
+  document.title = S.mode === 'holiday' ? 'Holiday Map' : 'Rugged Map';
   $('#add').setAttribute('aria-label', 'Add ' + noun(1));
   $('#brand').setAttribute('aria-label', 'All ' + noun(2));
   document.querySelectorAll('#modesw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.mode));
