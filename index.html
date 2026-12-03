@@ -198,6 +198,20 @@ body.picking #map canvas{cursor:crosshair!important}
 #pickbar span{white-space:nowrap}
 body.picking #brand,body.picking #add,body.picking #legend{display:none}
 
+/* login gate */
+#gate{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px;background:rgba(247,243,232,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+html[data-mode=holiday] #gate{background:rgba(251,244,241,.82)}
+#gate[hidden]{display:none}
+.gcard{width:100%;max-width:380px;background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:22px 20px 20px}
+.gcard h2{margin:0 0 4px;font-size:22px;font-weight:800;letter-spacing:-.01em}
+.gcard .gp{margin:6px 0 4px;color:var(--ink2);font-size:14px}
+#gtabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--chip);border-radius:11px;padding:4px;margin:14px 0 6px}
+#gtabs button{border:0;background:none;border-radius:8px;padding:9px 4px;font-weight:700;font-size:15px;color:var(--ink2);min-height:40px}
+#gtabs button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(23,62,44,.15)}
+#gmsg{font-size:13px;font-weight:600;color:var(--secd);margin:10px 0 0;min-height:0}
+#gmsg:empty{display:none}
+#ggo{width:100%;margin-top:14px;flex:none}
+
 /* loading */
 #loading{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--paper);transition:opacity .4s}
 #loading.done{opacity:0;pointer-events:none}
@@ -246,16 +260,19 @@ body.picking #brand,body.picking #add,body.picking #legend{display:none}
 <div id="pickbar" class="float"><span>Tap the map to place it</span><button class="btn" type="button" id="pickcancel">Cancel</button></div>
 <aside id="panel" class="float" aria-hidden="true"><div class="grab"></div><header><div style="flex:1"><h2 id="ptitle"></h2><p id="psub"></p></div><button class="x" type="button" id="pclose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body" id="pbody"></div><div class="foot" id="pfoot" hidden></div></aside>
 <div id="tip"></div>
+<div id="gate" hidden><div class="gcard" role="dialog" aria-modal="true" aria-labelledby="gt"><h2 id="gt">Welcome</h2><p class="gp" style="margin:0">Log in to your map, or start a new one.</p>
+<div id="gtabs"><button type="button" data-t="login" aria-pressed="true">Log in</button><button type="button" data-t="new" aria-pressed="false">New user</button></div>
+<form id="gform" autocomplete="off" novalidate><div id="gbody"></div><p id="gmsg" role="alert"></p><button class="btn pri" type="submit" id="ggo">Log in</button></form></div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#6A737A"/><stop offset=".55" stop-color="#E4E8EB"/><stop offset="1" stop-color="#8D959B"/></linearGradient><radialGradient id="pb" cx=".36" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--pb1)"/><stop offset=".45" style="stop-color:var(--pb2)"/><stop offset="1" style="stop-color:var(--pb3)"/></radialGradient></defs></svg>
 
-<script src="venues.js?v=1.5.5" charset="utf-8"></script>
-<script src="stadiums.js?v=1.5.5" charset="utf-8"></script>
+<script src="venues.js?v=1.5.6" charset="utf-8"></script>
+<script src="stadiums.js?v=1.5.6" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.5.5';
+const APP_V = '1.5.6';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -293,7 +310,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow = () => innerWidth <= 640;
 
 // ---------- state ----------
-const DEF_SET = {arcs: true, ground: true, shade: true, f: {range: 'all', from: '', to: '', comp: '', bc: '', mode: '', cc: ''}, hf: {range: 'all', from: '', to: '', mode: '', cc: ''}, home: {n: 'Oxford', lat: 51.752, lng: -1.2577}, airport: 'LHR'};
+const DEF_SET = {arcs: false, ground: false, shade: true, f: {range: 'all', from: '', to: '', comp: '', bc: '', mode: '', cc: ''}, hf: {range: 'all', from: '', to: '', mode: '', cc: ''}, home: {n: 'Oxford', lat: 51.752, lng: -1.2577}, airport: 'LHR'};
 const S = {trips: {}, dirty: [], since: null, set: Object.assign({}, DEF_SET), code: lsGet('rm-code') || '', preset: 'europe', mode: lsGet('rm-mode') === 'holiday' ? 'holiday' : 'work'};
 try {
   const d = JSON.parse(lsGet('rm-data') || '{}');
@@ -1236,7 +1253,8 @@ ${sel('f-cc', 'Country', f.cc, ccs, 'All countries')}
 <h4>Sync between devices</h4>
 <form onsubmit="return false" autocomplete="off"><div class="f"><label for="s-code">Passcode</label><div class="coderow"><input id="s-code" type="password" autocomplete="current-password" value="${esc(S.code)}" placeholder="At least 4 characters"><button class="btn syncbtn" type="button" id="s-conn">${S.code ? 'Sync now' : 'Connect'}</button></div></div></form>
 <div class="status" id="s-status"></div>
-<p class="hint">${S.code ? '<b>Sync now</b> saves the passcode above on this device, sends anything that is only here to the cloud and pulls down what you added on your other devices. It already happens automatically, so you only need it after typing the passcode on a new device or to force a refresh. ' : ''}The first passcode you connect with becomes the one for your map. Use the same one on your phone and laptop.</p>
+<p class="hint">Your passcode is your login: use the same one on every device. <b>Sync now</b> sends and fetches changes straight away, though it already happens automatically.</p>
+${S.code ? '<div style="margin-top:8px"><button class="btn" type="button" id="s-out">Log out of this device</button></div><p class="hint">Clears the trips stored on this device. They stay safe in the cloud and come back when you log in.</p>' : ''}
 <h4>${hol ? 'Holidays' : 'Trips'}</h4>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="s-imp">Import CSV</button><button class="btn" type="button" id="s-exp">Export CSV</button><button class="btn" type="button" id="s-list">All ${noun(2)}</button></div>
 <div id="s-expout"></div>
@@ -1260,6 +1278,12 @@ ${sel('f-cc', 'Country', f.cc, ccs, 'All countries')}
     S.code = c; lsSet('rm-code', c); S.since = null;
     Object.keys(S.trips).forEach(markDirtyQuiet); save();
     syncNow(true);
+  });
+  if ($('#s-out')) $('#s-out').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to log out'; return; }
+    try { localStorage.removeItem('rm-code'); localStorage.removeItem('rm-data'); } catch (x) {}
+    location.reload();
   });
   $('#s-imp').addEventListener('click', openImport);
   $('#s-list').addEventListener('click', openList);
@@ -1443,6 +1467,39 @@ function setMode(m) {
 }
 $('#modesw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
 
+// ---------- login gate ----------
+let gateOpen = false, gateTab = 'login', gateBusy = false;
+function gmsg(m) { $('#gmsg').textContent = m || ''; }
+function setGateTab(t) {
+  gateTab = t; gmsg('');
+  document.querySelectorAll('#gtabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
+  $('#gbody').innerHTML = t === 'login'
+    ? `<p class="gp">Enter your passcode to open your map.</p><div class="f"><label for="g-code">Passcode</label><input id="g-code" type="password" autocomplete="current-password" placeholder="Your passcode"></div>`
+    : `<p class="gp">Create a passcode. It keeps your map private and is how you log in on your other devices. At least 4 characters.</p><div class="f"><label for="g-code">Choose a passcode</label><input id="g-code" type="password" autocomplete="new-password"></div><div class="f"><label for="g-code2">Repeat passcode</label><input id="g-code2" type="password" autocomplete="new-password"></div>`;
+  $('#ggo').textContent = t === 'login' ? 'Log in' : 'Create and enter';
+  if (!narrow() || true) setTimeout(() => { const i = $('#g-code'); if (i) i.focus(); }, 50);
+}
+function showGate(tab, msg) { gateOpen = true; $('#gate').hidden = false; closePanel(); setGateTab(tab || 'login'); if (msg) gmsg(msg); }
+document.querySelectorAll('#gtabs button').forEach(b => b.addEventListener('click', () => setGateTab(b.dataset.t)));
+$('#gform').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (gateBusy) return;
+  const code = $('#g-code').value.trim();
+  if (code.length < 4) return gmsg('Use at least 4 characters.');
+  if (gateTab === 'new' && code !== $('#g-code2').value.trim()) return gmsg("The two passcodes don't match.");
+  gateBusy = true; $('#ggo').disabled = true; gmsg('');
+  try {
+    const res = gateTab === 'login' ? await rpc('rugged_pull', {p_code: code, p_since: new Date().toISOString()}) : await rpc('rugged_signup', {p_code: code});
+    if (!res.ok) throw Object.assign(new Error(res.err), {code: res.err});
+    S.code = code; lsSet('rm-code', code); S.since = null;
+    Object.keys(S.trips).forEach(markDirtyQuiet); save();
+    gateOpen = false; $('#gate').hidden = true;
+    refresh(); syncNow(true);
+  } catch (err) {
+    gmsg(err.code && ERR[err.code] ? ERR[err.code] : "Can't reach the server. Check your connection and try again.");
+  } finally { gateBusy = false; $('#ggo').disabled = false; }
+});
+
 // ---------- sync ----------
 const SY = {busy: false, again: false, msg: '', bad: false, timer: 0};
 function setStatus(m, bad) {
@@ -1458,7 +1515,7 @@ async function rpc(fn, body) {
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
 }
-const ERR = {badcode: "That passcode doesn't match the one set for this map.", locked: 'Too many wrong passcodes. Wait 10 minutes and try again.', short: 'Use at least 4 characters.'};
+const ERR = {badcode: "That passcode isn't right.", taken: 'That passcode is already in use. Choose a different one.', locked: 'Too many wrong passcodes. Wait 10 minutes and try again.', short: 'Use at least 4 characters.'};
 async function syncNow(manual) {
   if (!S.code) return;
   if (SY.busy) { SY.again = true; return; }
@@ -1490,8 +1547,9 @@ async function syncNow(manual) {
     save();
     if (changed) { refresh(); if (view === 'list') openList(); }
     const d = new Date();
-    setStatus((res.status === 'created' ? 'Passcode set. ' : '') + 'Synced at ' + d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}));
+    setStatus('Synced at ' + d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}));
   } catch (e) {
+    if (e.code === 'badcode' && !gateOpen) showGate('login', 'Your passcode no longer matches. Log in with the current one.');
     if (e.code && ERR[e.code]) setStatus(ERR[e.code], true);
     else setStatus(location.hostname.endsWith('claude.ai') || location.hostname.endsWith('claudeusercontent.com') ? "Sync can't run in this preview. Trips are saved on this device." : 'Offline. Changes are saved on this device and will sync later.', true);
   } finally {
@@ -1502,6 +1560,7 @@ async function syncNow(manual) {
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
 syncNow();
+if (!S.code) showGate('login');
 
 let rz = 0;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawPins, 120); });

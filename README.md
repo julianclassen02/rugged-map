@@ -50,14 +50,17 @@ From about UK-level zoom, each venue you've been to shows as a small 3D stadium 
 - Tap a pin, arc, line or shaded country for its trips; Edit from there. The card top left opens All trips with search.
 - Settings (gear): flight paths, train and drive lines, shading, display filters (date range, season, competition, broadcaster, transport, country), home and usual airport, sync passcode, CSV import and export.
 
-## Sync
+## Sync and login (v1.5.6)
 
-Trips live in the Kitchen Table Supabase project, table `rugged_trips`, reached only through two passcode-checked functions (`rugged_pull`, `rugged_push`). The table itself is closed to the public key.
+On a device with no saved passcode a popup asks you to **Log in** (enter your passcode) or be a **New user** (create a passcode, typed twice). A passcode is the login: each one has its own private set of trips. Flight paths and train/drive lines start switched off on a new device (Settings > toggles).
 
-- The first passcode you connect with in Settings becomes the map's passcode. Use the same one on every device.
-- Sync runs on open, every 30 seconds while open, after each change and when you come back to the app.
-- 15 wrong passcodes in 10 minutes locks sync for 10 minutes.
-- To reset the passcode: Supabase > SQL Editor > `delete from rugged_conf where k = 'pass';` then connect again with a new one.
+Trips live in the Kitchen Table Supabase project, table `rugged_trips` (each row has an `owner`), reached only through passcode-checked functions: `rugged_pull`, `rugged_push` and `rugged_signup`. Passcodes are stored as bcrypt hashes in `rugged_users`; the tables themselves are closed to the public key.
+
+- Julian's existing trips belong to the first user. His passcode is deliberately not written here (this repo is public); change it by updating that user's hash in `rugged_users`.
+- A new passcode that someone already uses is refused ("already in use").
+- Sync runs on open, every 30 seconds while open, after each change and when you come back to the app. If the stored passcode stops matching, the login popup comes back.
+- Settings > Log out of this device clears the local copy; trips stay in the cloud.
+- 15 wrong passcodes (or signup clashes) in 10 minutes locks everything for 10 minutes. At most 20 new users an hour.
 
 ## CSV columns
 
