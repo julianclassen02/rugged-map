@@ -9,6 +9,17 @@ No build step. Files: `index.html`, `venues.js`, `stadiums.js`, `sw.js`, `manife
 GitHub Pages, like Kitchen Table and Gym: repo `rugged-map`, Settings > Pages > Deploy from branch > main / root.
 On iPhone: open the Pages address in Safari > Share > Add to Home Screen.
 
+## Work and Holiday (v1.5)
+
+One app, one switch at the top: **Work | Holiday**. The two never share a screen: switching hides one set and shows the other, recolours the whole app and the map, resets the filters view and flies to that mode's starting view.
+
+- **Work** keeps everything above: fixture, competition, broadcaster, stadiums. Dark green leads, rose is the second colour (pins, flight-arc end).
+- **Holiday**: rose and white lead, green is the accent (pins, links). Fields are holiday name, type (city break, beach, ski, road trip, culture, hiking and nature, festival, other), travelling with, destination, dates, transport, where you stayed, notes. Dates can be any time. No stadiums: pins stay at every zoom.
+- Holiday presets: World, Europe (wide enough to include Morocco), Morocco. The destination search has about 60 extra holiday places (Marrakech, Santorini, Zermatt, Amalfi and so on) on top of the city list.
+- Each mode has its own display filters (holiday: date range, type, travelling with, transport, country).
+- Trips carry a `kind` field (`work` or `holiday`); trips from before v1.5 count as work. It rides in the existing jsonb `data` column, so sync needed no migration. The chosen mode is stored per device.
+- Palette: Vivid Dark Green #173E2C, Soft Rose Pink #CF8A93, Pale Olive #9CAF88, Blush #E6C1BC, Pale Antique White #F7F3E8.
+
 ## Zoom levels (v1.2)
 - World: shaded countries only. No pins, labels or paths.
 - Europe (continent): map pins styled after the 📍 emoji (glossy red ball on a silver needle, slightly taller with more trips) and flight arcs, plus, train and drive lines. The map stays a globe through Europe and flattens near UK level (v1.3.3).
@@ -33,7 +44,7 @@ From about UK-level zoom, each venue you've been to shows as a small 3D stadium 
 
 ## Using it
 
-- Presets: World (globe), Europe, UK, London. Drag, pinch or scroll to move freely; zoom stops at city level.
+- Presets (work): World (globe), Europe, UK, London. Drag, pinch or scroll to move freely; zoom stops at city level.
 - `+` adds a trip: fixture, competition, broadcaster, venue (built-in stadium list, any city, or tap the map), dates from 1 Nov 2024, and travel (flight with airports, or train/drive from home or a city).
 - Tap a pin, arc, line or shaded country for its trips; Edit from there. The card top left opens All trips with search.
 - Settings (gear): flight paths, train and drive lines, shading, display filters (date range, season, competition, broadcaster, transport, country), home and usual airport, sync passcode, CSV import and export.
@@ -49,6 +60,8 @@ Trips live in the Kitchen Table Supabase project, table `rugged_trips`, reached 
 
 ## CSV columns
 
-`start_date,end_date,fixture,competition,broadcaster,venue,city,lat,lng,transport,from,to,notes`
+Work: `start_date,end_date,fixture,competition,broadcaster,venue,city,lat,lng,transport,from,to,notes`
+Holiday: `start_date,end_date,title,holiday_type,with,stay,venue,city,lat,lng,transport,from,to,notes` (venue is the destination)
+Export writes one file with every column plus `kind`. Import adds rows to the mode you are in unless a `kind` column says `work` or `holiday`.
 
 Dates as `2025-03-11` or `11/03/2025`. Venue matches the built-in list or a city; add `lat`,`lng` for anything else. `transport` is flight, train or drive. Flights: `from` and `to` are airport codes (`to` defaults to the airport nearest the venue). Train and drive: `from` is a city or `home`.
