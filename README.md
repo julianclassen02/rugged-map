@@ -13,9 +13,9 @@ On iPhone: open the Pages address in Safari > Share > Add to Home Screen.
 
 One app, one switch at the top: **Work | Holiday**. The two never share a screen: switching hides one set and shows the other, recolours the whole app and the map, resets the filters view and flies to that mode's starting view.
 
-- **Work** keeps everything above: fixture, competition, broadcaster, stadiums. Dark green leads, rose is the second colour (pins, flight-arc end).
-- **Holiday**: rose and white lead, green is the accent (pins, links). Fields are holiday name, type (city break, beach, ski, road trip, culture, hiking and nature, festival, other), travelling with, destination, dates, transport, where you stayed, notes. Dates can be any time. No stadiums: pins stay at every zoom.
-- Holiday presets: World, Europe (wide enough to include Morocco), Morocco. The destination search has about 60 extra holiday places (Marrakech, Santorini, Zermatt, Amalfi and so on) on top of the city list.
+- **Work** keeps everything above: fixture, competition, broadcaster, stadiums. Dark green leads, rose is the second colour (flight-arc end). Pins are red in both modes.
+- **Holiday**: rose and white lead, green is the accent (links). Fields are holiday name, type (city break, beach, ski, road trip, culture, hiking and nature, festival, other), travelling with, destination, dates, transport, where you stayed, notes. Dates can be any time. No stadiums: pins stay at every zoom.
+- Holiday presets: World and Europe (wide enough to include Morocco). The destination search has about 60 extra holiday places (Marrakech, Santorini, Zermatt, Amalfi and so on) on top of the city list.
 - Each mode has its own display filters (holiday: date range, type, travelling with, transport, country).
 - Trips carry a `kind` field (`work` or `holiday`); trips from before v1.5 count as work. It rides in the existing jsonb `data` column, so sync needed no migration. The chosen mode is stored per device.
 - Palette: Vivid Dark Green #173E2C, Soft Rose Pink #CF8A93, Pale Olive #9CAF88, Blush #E6C1BC, Pale Antique White #F7F3E8.

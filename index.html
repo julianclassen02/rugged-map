@@ -28,7 +28,7 @@ LAYOUT: map edge to edge, floating presets top centre, gear top right, + bottom 
   --paper:#F7F3E8;--land:#FBF9F1;--sea:#D9E2D0;--ink:#173E2C;--ink2:#5B6B5E;--line:#E2DDCB;--card:#FFFFFF;
   --pri:#173E2C;--prifg:#F7F3E8;--acc:#173E2C;--acc2:#0E2B1E;--accfg:#F7F3E8;--sec:#CF8A93;--secd:#A04F5D;
   --chip:#EEE9D8;--inp:#FBF8EE;--warnbg:#F8E3E1;--warnfg:#8E3A47;--togoff:#D5D0BC;--ring:rgba(207,138,147,.30);--accsh:rgba(23,62,44,.38);
-  --pb1:#F4BFC5;--pb2:#D78A95;--pb3:#8B4350;
+  --pb1:#FF7B6E;--pb2:#E2302B;--pb3:#8E1511;
   --shadow:0 6px 24px rgba(23,62,44,.14),0 1px 3px rgba(23,62,44,.10);
   --r:14px;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
   color-scheme:light;
@@ -38,7 +38,7 @@ html[data-mode=holiday]{
   --paper:#FBF4F1;--land:#FFFDFB;--sea:#F1DEDA;--ink:#173E2C;--ink2:#6A6A5E;--line:#F0DEDA;
   --pri:#CF8A93;--prifg:#173E2C;--acc:#CF8A93;--acc2:#BE7782;--accfg:#173E2C;--sec:#9CAF88;--secd:#3A6B4C;
   --chip:#F8E9E6;--inp:#FFF9F7;--warnbg:#F6DCD8;--warnfg:#8E3A47;--togoff:#EBD6D1;--ring:rgba(156,175,136,.38);--accsh:rgba(207,138,147,.48);
-  --pb1:#B7CBA2;--pb2:#6F9068;--pb3:#173E2C;
+  --pb1:#FF7B6E;--pb2:#E2302B;--pb3:#8E1511;
   --shadow:0 6px 24px rgba(142,62,76,.14),0 1px 3px rgba(142,62,76,.10);
 }
 *{box-sizing:border-box;min-width:0}
@@ -228,14 +228,14 @@ body.picking #map canvas{cursor:crosshair!important}
 <div id="tip"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pn" x1="0" x2="1"><stop offset="0" stop-color="#6A737A"/><stop offset=".55" stop-color="#E4E8EB"/><stop offset="1" stop-color="#8D959B"/></linearGradient><radialGradient id="pb" cx=".36" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--pb1)"/><stop offset=".45" style="stop-color:var(--pb2)"/><stop offset="1" style="stop-color:var(--pb3)"/></radialGradient></defs></svg>
 
-<script src="venues.js?v=1.5.0" charset="utf-8"></script>
-<script src="stadiums.js?v=1.5.0" charset="utf-8"></script>
+<script src="venues.js?v=1.5.1" charset="utf-8"></script>
+<script src="stadiums.js?v=1.5.1" charset="utf-8"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script src="lib/deck-bundle.js"></script>
 <script>
 {
 'use strict';
-const APP_V = '1.5.0';
+const APP_V = '1.5.1';
 const SB_URL = 'https://znlopgzwwbqlgsljtsnd.supabase.co/rest/v1/rpc/';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpubG9wZ3p3d2JxbGdzbGp0c25kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTA3NzgsImV4cCI6MjExMTI4Njc3OH0.pS-GqcDllGhymlrLEQxysK3Jh8RHQ-aIpudwqhfyIhk';
 const MIN_DATE = '2024-11-01';
@@ -533,7 +533,7 @@ const PRESETS = {
   heu: {b: [[-13, 27], [30, 60.5]], pitch: 30},
   morocco: {b: [[-13.5, 27.5], [-0.5, 36]], pitch: 20}
 };
-const PRESET_BTNS = {work: [['world', 'World'], ['europe', 'Europe'], ['uk', 'UK'], ['london', 'London']], holiday: [['world', 'World'], ['heu', 'Europe'], ['morocco', 'Morocco']]};
+const PRESET_BTNS = {work: [['world', 'World'], ['europe', 'Europe'], ['uk', 'UK'], ['london', 'London']], holiday: [['world', 'World'], ['heu', 'Europe']]};
 const TOPPAD = () => (innerWidth <= 960 ? 126 : 80); // the mode switch and presets stack on narrow screens
 function buildPresets() {
   $('#presets').innerHTML = PRESET_BTNS[S.mode].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${k === S.preset}">${l}</button>`).join('');
